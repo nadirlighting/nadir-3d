@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ثريتك · NADIR Lighting</title>
+<meta property="og:title" content="ثريتك بالـ 3D · NADIR Lighting">
+<meta property="og:description" content="افتح الرابط وشوف ثريتك من كل الجهات">
+<meta name="robots" content="noindex,nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--line:rgba(236,214,160,.16);--tx:#F2EDE3;--mut:#BDB5A7;--gold:#ECD6A0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:#0A0A0A;color:var(--tx);font-family:Cairo,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+.lat{font-family:'Cormorant Garamond',serif;direction:ltr;unicode-bidi:isolate}
+.view{position:fixed;inset:0;overflow:hidden;background:#0b0a09}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.55))}
+.build{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(12,11,10,.72);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:15px;color:var(--gold);pointer-events:none;transition:opacity .4s;white-space:nowrap}
+.build.off{opacity:0}
+.vhead{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:16px;background:rgba(10,10,10,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;padding:10px 18px;width:max-content;max-width:calc(100% - 20px)}
+.vhead img{height:44px;width:auto}.vhead div{display:flex;flex-direction:column;min-width:0}.vhead b{color:var(--gold);font-size:22px;white-space:nowrap}.vhead span{color:var(--mut);font-size:14px;line-height:1.5}
+@media(max-width:520px){.vhead{gap:10px;padding:8px 12px}.vhead img{height:34px}.vhead b{font-size:18px}.vhead span{font-size:12.5px}}
+.err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:var(--mut);font-size:17px}
+</style>
+</head>
+<body>
+<main class="view" id="view">
+<canvas id="c" aria-label="الثريا بالـ 3D"></canvas><div class="vig"></div>
+<div class="build off" id="build"></div>
+<div class="err" id="err">ما اشتغل الـ 3D على هذا الجهاز. حدّث المتصفح (سفاري أو كروم) وجرّب مرة ثانية.</div>
+</main>
+<div class="vhead" id="vhead" hidden><img id="vLogo" alt="NADIR Lighting"><div><b id="vCode" class="lat"></b><span id="vInfo"></span></div></div>
+<script>(function(){try{var h=location.hash.match(/[#&]d=([^&]+)/);if(!h)return;var s=h[1].replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);window.__VIEW=JSON.parse(new TextDecoder().decode(u))}catch(e){}})();addEventListener('hashchange',function(){location.reload()});</script>
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.1/dist/es-module-shims.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
+</script>
+<script type="module" src="v.js"></script>
+<script>setTimeout(function(){if(!window.__ok)document.getElementById('err').style.display='grid'},20000)</script>
+</body>
+</html>
