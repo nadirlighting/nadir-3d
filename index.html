@@ -2414,7 +2414,10 @@ function encodeView(st,code,cam){
   const n=v=>{let s=String(Math.round(v*1000)/1000);return s.replace(/^(-?)0\./,'$1.')};
   const ks=["rot","mir","minT","beadD","layout","fshape","D","FL","FW","lw","H","orient","rows","wires","wsp","rsp","per","gap","stag","wave","fill","hex","hexC","strands","turns","spt","ribbon","rgap","top","rings","ringGap","ringSp","cone","center","prof","amp","waves","rnd","seed","wamp","fade","fdir","sdir","vol","vshape","jit","drip","dripP","cmode","cblend","msp","dens","upj","beads","taper","cw","yawMode","yawA","yawR","lnA","lnB","lnM","lnE","sides","skL","skW","skOX","seqP","seqDir","seqShift","seqN","cnt1","cnt2","cnt3","beadMode","prof2","amp2","flowE"],p=[]; /* fixed order, shared with the viewer: only ever add new keys at the end */
   ks.forEach((k,i)=>{const v=st.P[k];if(v===undefined||v===BASEP[k])return;if(!KA[i])return;p.push(KA[i]+(typeof v==='number'?n(v):String(v).trim().replace(/[\s,_#]+/g,'~')))});
-  const poly=st.P.fshape==='poly'&&st.P.poly?st.P.poly.map(([x,z])=>n(Math.round(x*100)/100)+','+n(Math.round(z*100)/100)).join(','):'';
+  const same=(A,B)=>A&&B&&A.length===B.length&&A.every((p,i)=>Math.abs(p[0]-B[i][0])<.006&&Math.abs(p[1]-B[i][1])<.006);
+  const rdp=(q,e)=>{if(q.length<4)return q;let k=0,dm=0;const [a,b]=[q[0],q[q.length-1]],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9;for(let i=1;i<q.length-1;i++){const d=Math.abs((b[0]-a[0])*(a[1]-q[i][1])-(a[0]-q[i][0])*(b[1]-a[1]))/L;if(d>dm){dm=d;k=i}}return dm>e?[...rdp(q.slice(0,k+1),e).slice(0,-1),...rdp(q.slice(k),e)]:[a,b]};
+  const pp=st.P.fshape==='poly'&&st.P.poly?st.P.poly:null, named=pp&&(same(pp,CARPET)?'carpet':same(pp,PEANUT)?'peanut':same(pp,S_POLY)?'S':''); /* a ready shape travels as its name, a drawn one with fewer points, so the link stays short */
+  const poly=!pp?'':named||(pp.length>40?rdp([...pp,pp[0]],.006).slice(0,-1):pp).map(([x,z])=>n(Math.round(x*100)/100)+','+n(Math.round(z*100)/100)).join(',');
   return ['1',code,st.fam,st.size,st.cols.join(','),st.cols.map(k=>n(st.ratio[k]||1)).join(','),st.ceil,st.arr?1:0,
     [st.spotMode||'auto',st.spotN|0,n(st.spotD||.07),st.spotLay||'auto'].join(','),p.join(','),cam.map(n).join(','),poly].join('_');
 }
@@ -2424,7 +2427,7 @@ function decodeView(str){
   const ks=["rot","mir","minT","beadD","layout","fshape","D","FL","FW","lw","H","orient","rows","wires","wsp","rsp","per","gap","stag","wave","fill","hex","hexC","strands","turns","spt","ribbon","rgap","top","rings","ringGap","ringSp","cone","center","prof","amp","waves","rnd","seed","wamp","fade","fdir","sdir","vol","vshape","jit","drip","dripP","cmode","cblend","msp","dens","upj","beads","taper","cw","yawMode","yawA","yawR","lnA","lnB","lnM","lnE","sides","skL","skW","skOX","seqP","seqDir","seqShift","seqN","cnt1","cnt2","cnt3","beadMode","prof2","amp2","flowE"];
   const num=v=>/^-?(\d+\.?\d*|\.\d+)$/.test(v)?+v:v, P=Object.assign({},BASEP);
   (h[9]?h[9].split(','):[]).forEach(t=>{if(t.startsWith('undefined')){P.beadMode=t.slice(9);return} /* links made before the bead-place key had a letter */ const i=KA.indexOf(t[0]);if(i>=0&&ks[i])P[ks[i]]=num(t.slice(1))});
-  if(h[11]){const q=h[11].split(',').map(Number),pts=[];for(let i=0;i+1<q.length;i+=2)pts.push([q[i],q[i+1]]);if(pts.length>2)P.poly=pts}
+  const PN={carpet:CARPET,peanut:PEANUT,S:S_POLY};if(PN[h[11]])P.poly=PN[h[11]].map(q=>q.slice());else if(h[11]){const q=h[11].split(',').map(Number),pts=[];for(let i=0;i+1<q.length;i+=2)pts.push([q[i],q[i+1]]);if(pts.length>2)P.poly=pts}
   if(P.fshape==='poly'&&!P.poly)P.poly=S_POLY;
   const cols=h[4].split(','),rs=h[5].split(',').map(Number),sp=h[8].split(','),c=h[10].split(',').map(Number);
   return {code:h[1],design:{fam:h[2],size:h[3],cols,ratio:Object.fromEntries(cols.map((k,i)=>[k,rs[i]||1])),ceil:+h[6],arr:+h[7],spotMode:sp[0],spotN:+sp[1],spotD:+sp[2],spotLay:sp[3],idea:((IDEAS.find(x=>(h[1].split('-')[2]||'').replace(/[A-Z]$/,'')===x.code)||IDEAS.find(x=>x.p.layout===P.layout)||IDEAS[0]).k),drawn:P.fshape==='poly'?1:0,sq:0,mod:1,P,cam:c.length>=6?{p:c.slice(0,3),t:c.slice(3,6),fov:36}:undefined}};
