@@ -12,6 +12,8 @@ html.vw .app{grid-template-columns:1fr!important;grid-template-rows:1fr!importan
 #vld.done{opacity:0;pointer-events:none}
 #vld .n{font:300 64px/1 'Cormorant Garamond',Georgia,serif;color:#ECD6A0;letter-spacing:2px;text-align:center}
 #vld .n small{font-size:.45em;margin-inline-start:4px;color:#A8822F}
+#vld .t{font:700 22px/1.5 Cairo,system-ui,sans-serif;color:#F2EDE3;text-align:center;margin:0 24px 26px}
+#vld .t .s{font-weight:600;font-size:17px;color:#ECD6A0;margin-top:4px}
 #vld .b{width:min(240px,60vw);height:1px;margin:22px auto 0;background:rgba(236,214,160,.18);overflow:hidden}
 #vld .b i{display:block;height:100%;width:0;background:linear-gradient(90deg,#A8822F,#ECD6A0);transition:width .15s linear}
 </style>
@@ -19,7 +21,7 @@ html.vw .app{grid-template-columns:1fr!important;grid-template-rows:1fr!importan
 function draw(){if(!num)return;num.firstChild.nodeValue=String(Math.max(1,Math.floor(p)));bar.style.width=p+'%'}
 function tick(){var s=(Date.now()-t0)/1000;if(ready){p=Math.min(100,p+4)}else{p=Math.max(p,Math.min(92,92*(1-Math.exp(-s/2.2))))}draw();if(p>=100){setTimeout(function(){el.classList.add('done');setTimeout(function(){el.remove()},800)},150);return}setTimeout(tick,40)}
 window.__vReady=function(){ready=1};
-function mk(){el=document.createElement('div');el.id='vld';el.innerHTML='<div><div class="n">1<small>%</small></div><div class="b"><i></i></div></div>';document.body.appendChild(el);num=el.querySelector('.n');bar=el.querySelector('i');tick()}
+function mk(){el=document.createElement('div');el.id='vld';var cap='';try{cap=new URLSearchParams(location.search).get('t')||''}catch(_){}el.innerHTML='<div>'+(cap?'<div class="t"></div>':'')+'<div class="n">1<small>%</small></div><div class="b"><i></i></div></div>';if(cap){var tl=el.querySelector('.t');cap.split('|').forEach(function(x,i){var d=document.createElement('div');d.textContent=x;if(i)d.className='s';tl.appendChild(d)})}document.body.appendChild(el);num=el.querySelector('.n');bar=el.querySelector('i');tick()}
 (function w(){document.body?mk():setTimeout(w,4)})()})()</script>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
