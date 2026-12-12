@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>صمّم ثريتك · NADIR Lighting</title>
+<style>/* viewer only: the customer sees their chandelier, never the designer, even while three.js is still loading */
+html.vw .side,html.vw .acts,html.vw .vws,html.vw .hits,html.vw .card,html.vw .cmpbar,html.vw .attract,html.vw .tut,html.vw .hist,html.vw .drawM,html.vw .dlv{display:none!important}
+html.vw .app{grid-template-columns:1fr!important;grid-template-rows:1fr!important}
+html.vw body::after{content:"ثريتك دا تتحمّل…";position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#0A0A0A;color:#ECD6A0;font:600 20px Cairo,system-ui,sans-serif;letter-spacing:.5px}
+html.vw0 body::after{content:"NADIR Lighting"}
+html.vw body.viewer::after{display:none}
+</style>
+<script>document.documentElement.classList.add('vw');if(!/^#(1_|.*d=)/.test(location.hash))document.documentElement.classList.add('vw0')</script>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
 /* VOICE  a quiet luxury showroom: few words, black and gold, every tap answered by light
@@ -2505,7 +2513,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=12'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=13'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"'; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
