@@ -1066,7 +1066,13 @@ const FAMS=[
         {k:'am',n:'عسلي',c:'#ffc04d',a:'#e07800',ad:.022,photo:'img/pb-amber.jpg'},{k:'em',n:'زمردي',c:'#c9eee0',a:'#0b8a6a',ad:.05,photo:'img/pb-emerald.jpg'},
         {k:'ce',n:'شفاف ويا زمردي',c:'#eef7f1',a:'#3aa774',ad:.11},{k:'sk',n:'سمائي',c:'#e2f3fd',a:'#2f93d6',ad:.05}],
   d:{wsp:.07,rsp:.07,msp:.07,ringSp:.07,ringGap:.07,gap:.025},
-  note:'أطول بُعد بالحجرة 5.8 سم، فالمسافة بين خيط وخيط 7 سم.'}
+  note:'أطول بُعد بالحجرة 5.8 سم، فالمسافة بين خيط وخيط 7 سم.'},
+ {k:'PW',code:'NL-PW',name:'White pebble',ar:'حصاة بيضاء',kind:'pebble',shape:'pebble',
+  line:'زجاج مصبوب أبيض، بنفس قياس الحصاة الشفافة',per:1,
+  sizes:[{k:'L',n:'5.8 × 4.6',L:.058,W:.046,T:.035}],
+  cols:[{k:'wh',n:'أبيض',c:'#f7f6f2',a:'#f7f6f2',ad:.5,frost:1},{k:'wl',n:'أبيض حليبي لامع',gloss:'#f3f2ee'}],
+  d:{wsp:.07,rsp:.07,msp:.07,ringSp:.07,ringGap:.07,gap:.025},
+  note:'نفس قياس الحصاة: أطول بُعد 5.8 سم، فالمسافة بين خيط وخيط 7 سم. تگدر تخلطها ويا الحصاة الشفافة.'}
 ];
 const FAM=k=>FAMS.find(f=>f.k===k);
 /* items from several stone families in one chandelier: a key is 'ck' (the main family) or 'FK:ck' (another family) */
@@ -2473,7 +2479,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=8'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=9'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&'; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
