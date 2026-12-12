@@ -1219,9 +1219,10 @@ const SHAPEKEYS=['fshape','D','FL','FW','lw','poly','rot','mir','cr','sw','lobes
 function fromIdea(st,k,keepShape){
   const f=FAM(st.fam),i=IDEA(k);st.idea=k;st.mod=0;st.spaceFree=0;
   const keys=keepShape?SHAPEKEYS:['rot','mir']; /* once the customer set the ceiling shape, every idea keeps it; otherwise the idea brings its own */
-  const keep=keepShape&&st.P?Object.fromEntries((st.shp==='sky'?[...keys,'layout','lnA','lnB','lnM','lnE','skNA','skEA','skNB','skEB']:keys).filter(x=>st.P[x]!==undefined).map(x=>[x,st.P[x]])):null;
+  const LAYK=['layout','rsp','wsp','cring','stag','flowE','hex','hexC','fill','rows','wires','rtw','rings','ringGap','ringSp','center','msp','dens','strands','turns','spt','ribbon','rgap','taper','cw','orient']; /* Dec 12: once his ceiling shape is set, an idea changes only the drop (up and down); the wires on the ceiling keep their ordered layout */
+  const keep=keepShape&&st.P?Object.fromEntries((st.shp==='sky'?[...keys,...LAYK,'lnA','lnB','lnM','lnE','skNA','skEA','skNB','skEB']:[...keys,...LAYK]).filter(x=>st.P[x]!==undefined).map(x=>[x,st.P[x]])):null;
   const hk=st.hSet&&st.P?{H:st.P.H,minT:st.P.minT}:null; /* heights he set himself stay when he switches idea or stone */
-  st.P=Object.assign({},BASEP,f.d,{per:f.per},i.p,keep||{});if(hk)Object.assign(st.P,hk);
+  st.P=Object.assign({},BASEP,f.d,{per:f.per},i.p,keep||{});if(hk)Object.assign(st.P,hk);if(keep){st.P.jit=0;st.P.fade=0}
   if(st.P.fshape==='poly'&&!st.P.poly)st.P.poly=S_POLY;
   if(!keep&&i.p.fshape==='poly'){st.drawn=0}
   if(!keep){st.sq=0;st.drawn=0;st.shp=i.shp||null;if(st.P.poly===CLOUD2)st.P.poly=CLOUD2.map(q=>q.slice());if(i.spot){st.spotMode=i.spot.mode;st.spotN=i.spot.n}}
@@ -2479,7 +2480,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=9'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=10'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&'; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
