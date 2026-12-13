@@ -880,35 +880,58 @@ const LAYOUTS={
     overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`).join('')}
   },
   arcs:{name:'أقواس معلّقة (كرات)',group:'قوس',
-    sliders:[['arN','عدد الأقواس',1,12,1],['arW','عرض القوس الأمامي (من قطر الثريا)',20,100,1,'%'],['arV','كل قوس ورا يصغر بقد',0,100,1,'%'],['rsp','المسافة بين قوس وقوس (للخلف)',5,100,1,'cm'],['wsp','المسافة بين خيط وخيط',5,50,1,'cm'],['top','أعلى حجر تحت السقف (طرف القوس)',5,500,5,'cm'],['gap','الفراغ بين كرة وكرة على القوس',0,30,1,'cm'],['ribbon','صفوف الكرات بالقوس',1,4,1],['rgap','المسافة بين صف وصف',4,40,1,'cm']],
+    sliders:[['arN','عدد الأقواس',1,12,1],['arW','عرض القوس بالسقف (من قطر الثريا)',20,100,1,'%'],['arV','حجم المثلث اللي ترسمه الخطوط بالسقف',0,100,1,'%'],['wsp','المسافة بين خيط وخيط',5,50,1,'cm'],['stag','املأ الفراغات: بالتقاطع كرتين على نفس الخيط',0,1,1,'bool'],['top','أعلى حجر تحت السقف (طرف القوس)',5,500,5,'cm'],['gap','الفراغ بين كرة وكرة على القوس',0,30,1,'cm'],['ribbon','صفوف الكرات بالقوس',1,4,1],['rgap','المسافة بين صف وصف',4,40,1,'cm']],
     // Dec 13 2026, from Ghaith's photo of U-shaped LED tubes hanging between canopies: each tube becomes a U of stones.
-    // Changed the same day on his ask: the arcs no longer cross. They are nested: the biggest (deepest) arc in front, then each arc behind it
-    // a little narrower and shallower, all parallel. The ceiling wires sit on one regular grid: a row per arc (rows rsp apart) and the
-    // same wire spacing in every row, so the points line up front to back. Steep sides stack several stones on one wire.
+    // On the ceiling every arc is a straight line (its two ends hang from the ceiling); the lines turn around the centre and are a little off it,
+    // so they cross like the photo. Along the arc the stones follow a U (steep near the ends, round at the bottom); each stone hangs on its own wire,
+    // and the stones near an end that sit over the same ceiling point share one wire. Where two arcs cross, one wire carries both.
+    // Changed the same day on his ask: the arcs still cross on the ceiling, but never touch in the air: the first arc hangs lowest and each
+    // next arc is lifted wherever it crosses an earlier one, so it passes above it (gold lowest, then white above it, then red above that).
+    // On the ceiling (his sketch) the arc lines turn by equal angles and cross in a triangle (a star with more arcs); wires exactly wsp apart along each line.
     build(){
-      const [a,b]=half(),N=Math.max(1,P.arN|0),W=Math.min(1,Math.max(.2,P.arW==null?.8:P.arW)),V=Math.min(1,Math.max(0,P.arV==null?.5:P.arV));
+      const [a,b]=half(),R=Math.min(a,b),N=Math.max(1,P.arN|0),W=Math.min(1,Math.max(.2,P.arW==null?.8:P.arW)),V=Math.min(1,Math.max(0,P.arV==null?.5:P.arV));
       const L0=P.orient==='vertical'?L:(VOLSHAPES[TYPES[0].shape]?TV:TH), Ls=Math.max(L0,TH), step=Math.max(.02,Ls+P.gap), rb=Math.max(1,P.ribbon|0), top0=Math.min(P.top,P.H*.6);
       const reach=(ox,oz,cx,cz)=>{let lo=0,hi=Math.max(a,b)*2.2;if(!inside(ox,oz,.02))return 0;for(let k=0;k<30;k++){const t=(lo+hi)/2;inside(ox+cx*t,oz+cz*t,.02)?lo=t:hi=t}return lo};
-      const Lh=Math.max(Ls,P.orient==='vertical'?Wd:Math.max(L,Wd)); /* how wide a stone is seen from the ceiling: wires and rows never closer than this */
-      const ws=Math.max(Lh*1.05,Math.min(Math.max(step,Lh*1.05),P.wsp||step));
-      const rg=N>1?Math.max(Lh*1.05,Math.min(P.rsp||.25,2*b*.9/(N-1))):0;
-      const hgt0=Math.max(step,P.H-top0-(rb-1)*P.rgap);
-      const stones=[],cols=[],ARC=[];
+      const Lh=Math.max(Ls,P.orient==='vertical'?Wd:Math.max(L,Wd)); /* how wide a stone is seen from the ceiling */
+      const ws=Math.max(Lh*1.05,Math.min(Math.max(step,Lh*1.05),P.wsp||step)), G=step*1.5+(rb-1)*P.rgap, GEO=[];
+      const stones=[],cols=[],ARC=[];let n=0;
+      const snap=(x,z,r)=>{for(const c of cols)if(Math.hypot(c.x-x,c.z-z)<r)return c;return null};
       for(let i=0;i<N;i++){
-        const f=N>1?1-V*.75*i/(N-1):1, oz=((N-1)/2-i)*rg; /* i=0 is the front (towards the viewer), the biggest */
-        const ext=Math.min(reach(0,oz,1,0),reach(0,oz,-1,0)), cRaw=Math.min(ext*.98,Math.max(ws,ext*W*f)), c=Math.max(ws,Math.floor(cRaw/ws+1e-6)*ws);
-        const tp=top0, hgt=Math.max(step,hgt0*f);
-        ARC.push([[-c,oz],[c,oz]]);
-        const W2=new Map();let last=null;
-        const M=900;for(let k=0;k<=M;k++){const th=Math.PI*k/M,u=c*Math.cos(th),d0=tp+hgt*Math.sin(th),q=Math.round((u+c)/ws),uq=-c+q*ws;
+        const h1=hash01(i*7+3,P.seed+41),h2=hash01(i*13+5,P.seed+43),h3=hash01(i*17+11,P.seed+47),h4=hash01(i*29+1,P.seed+53);
+        /* his ceiling sketch: straight lines at evenly turned angles that cross each other in a triangle (3 lines), a star with more.
+           Each line touches a circle of radius rT around the centre (arV sets how big the triangle is), so no three meet at one point */
+        const al=(N%2?2:1)*Math.PI*i/N, ph=al+Math.PI/2, cx=Math.cos(ph),cz=Math.sin(ph), rT=N>1?Math.max(Lh,V*R*.4):0;
+        const ox=Math.cos(al)*rT*(a/R), oz=Math.sin(al)*rT*(b/R);
+        const ext=Math.min(reach(ox,oz,cx,cz),reach(ox,oz,-cx,-cz)), c=Math.max(ws,Math.floor(Math.max(step*1.5,ext*W*(1-V*.25*h3))/ws+1e-6)*ws); /* a whole number of wire gaps, so wires are exactly ws apart */
+        const tp=top0+V*h4*Math.min(.35,(P.H-top0)*.25), bot=P.H-V*h3*(P.H-tp)*.3-(N>1?i/(N-1):0)*(P.H-tp)*.25;let hgt=Math.max(step,bot-tp-(rb-1)*P.rgap);
+        /* lift this arc where it crosses an earlier one, so it passes above it with a full stone of air */
+        for(const g of GEO){const det=cx*(-g.cz)-cz*(-g.cx);if(Math.abs(det)<1e-6)continue;const rx=g.ox-ox,rz=g.oz-oz,s=(rx*(-g.cz)-rz*(-g.cx))/det,t=(cx*rz-cz*rx)/det;
+          if(Math.abs(s)>c+Lh||Math.abs(t)>g.c+Lh)continue;
+          const dj=g.tp+g.hgt*Math.sqrt(Math.max(0,1-Math.min(1,(t/g.c)**2))), si=Math.sqrt(Math.max(0,1-Math.min(1,(s/c)**2)));
+          if(si>1e-3&&tp+hgt*si>dj-G)hgt=Math.max(step,(dj-G-tp)/si)}
+        GEO.push({ox,oz,cx,cz,c,tp,hgt});
+        /* the U: x = c·cos θ, depth = tp + hgt·sin θ, θ from 0 to π. Wires sit on the arc's ceiling line every ws (never closer than a stone, so no wire
+           runs through a stone above it); walking down the curve each point goes on its nearest wire, so the steep sides become stones stacked on one wire */
+        const nw=Math.max(2,Math.round(2*c/ws)),wsr=2*c/nw; /* = ws */const W2=new Map();
+        ARC.push([[ox-cx*c,oz-cz*c],[ox+cx*c,oz+cz*c]]);
+        const M=900;for(let k=0;k<=M;k++){const th=Math.PI*k/M,u=c*Math.cos(th),d0=tp+hgt*Math.sin(th),q=Math.round((u+c)/wsr),uq=-c+q*wsr;
           const arr=W2.get(q)||[];if(arr.some(v=>Math.abs(v-d0)<step-1e-6))continue;
-          if(last&&Math.hypot(uq-last[0],d0-last[1])<step*.98)continue;
-          arr.push(d0);W2.set(q,arr);last=[uq,d0];
-          let col=cols.find(c2=>c2.s===i&&Math.abs(c2.x-uq)<1e-6);if(!col){col={s:i,x:uq,z:oz,stones:[]};cols.push(col)}
-          for(let w=0;w<rb;w++){const d=d0+w*P.rgap;if(col.stones.some(t=>Math.abs(t.d-d)<Ls*1.02))continue;
-            const st={x:uq,z:oz,d,i:k,w,sn:i,yaw:0,tilt:0,ord:i*10000+k*10+w};stones.push(st);col.stones.push(st)}}}
+          /* keep the curve's gaps even: a stone goes on its wire only once the walk has moved a full step from the last stone of this arc */
+          if(W2.lastP&&Math.hypot(uq-W2.lastP[0],d0-W2.lastP[1])<step*.98)continue;
+          arr.push(d0);W2.set(q,arr);W2.lastP=[uq,d0];
+          const x=ox+cx*uq,z=oz+cz*uq;
+          for(let w=0;w<rb;w++){
+            let d=d0+w*P.rgap;const clash=stones.find(t=>t.sn!==i&&Math.hypot(t.x-x,t.z-z)<Lh*1.02&&Math.abs(t.d-d)<step);
+            if(clash&&!P.stag)continue; /* never touch a stone of another arc */
+            let col=clash?cols.find(c2=>c2.stones.includes(clash)):snap(x,z,Lh*1.02);if(!col){col={s:i,x,z,stones:[]};cols.push(col)} /* close to another arc's wire: hang on that same wire */
+            if(col.stones.some(t=>Math.abs(t.d-d)<step*.98)){if(!P.stag)continue;
+              /* «املأ الفراغات» (Dec 13, his ask): where two arcs meet, the wire carries 2 stones: this one goes right above the other arc's stone */
+              for(let g=0;g<6&&col.stones.some(t=>Math.abs(t.d-d)<step*.98);g++)d=Math.min(...col.stones.filter(t=>Math.abs(t.d-d)<step*.98).map(t=>t.d))-step;
+              if(d<.03||col.stones.some(t=>Math.abs(t.d-d)<step*.98))continue}
+            const st={x:col.x,z:col.z,d,i:k,w,sn:i,yaw:-ph,tilt:0,ord:i*10000+k*10+w};stones.push(st);col.stones.push(st);n++}}}
       FLOWS=ARC;
-      return {stones,cols,info:`${N} أقواس ورا بعض (الكبير قدّام)، ${cols.length} خيط و${stones.length} حجر، الخيوط بالسقف صفوف منتظمة: بين خيط وخيط ${cm(ws)} سم`+(N>1?`، بين صف وصف ${cm(rg)} سم`:'')};
+      const nx=cols.filter(c=>new Set(c.stones.map(t=>t.sn)).size>1).length;
+      return {stones,cols,info:`${N} أقواس، ${cols.length} خيط و${stones.length} حجر، كل قوس حوالي ${Math.round(stones.length/N)} حجر`+(nx?`، ${nx} خيط بيه حجر من قوسين`:'')};
     },
     overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".55"/>`).join('')}
   },
@@ -1175,7 +1198,7 @@ const IDEAS=[
  {k:'xl02',cat:1,code:'XL02',n:'مدار',p:{layout:'rings',fshape:'oval',FL:5.1,FW:4.0,rings:2,ringGap:.3,center:0,prof:'wave',amp:.3,waves:2,vol:.45,H:.9},svg:'M10 32Q20 10 50 22Q80 6 108 26Q100 54 64 44Q30 58 10 32Z'},
  {k:'l03',cat:1,code:'L03',n:'هرم الكرات',ceil:640,p:{layout:'scatter',fshape:'circle',D:.7,msp:.1,dens:1,per:1,prof:'pyr',amp:3.75,H:4,cmode:'angle',cblend:.1},svg:'M20 6H100L60 62ZM40 14a3 3 0 1 0 .1 0M78 16a3 3 0 1 0 .1 0M60 22a3 3 0 1 0 .1 0M48 32a3 3 0 1 0 .1 0M70 34a3 3 0 1 0 .1 0M58 44a3 3 0 1 0 .1 0M60 56a3 3 0 1 0 .1 0'},
  {k:'cloud2',code:'P20',n:'غيمة شرائط',shp:'cloud2',spot:{mode:'manual',n:14},p:{layout:'contour',fshape:'poly',poly:CLOUD2,FL:1.85,FW:.73,cring:4,per:1,H:1.2},svg:'M10.0 34.0 L11.1 28.4 L14.4 23.7 L19.2 20.6 L24.8 19.7 L30.2 20.9 L35.6 23.0 L41.2 22.6 L46.2 19.9 L50.8 16.5 L56.2 14.6 L61.9 14.3 L67.5 15.7 L72.3 18.6 L77.0 22.0 L82.5 23.2 L88.1 21.8 L93.3 19.8 L99.1 20.1 L104.2 22.5 L108.0 26.7 L109.8 32.1 L109.5 37.8 L106.9 42.9 L102.6 46.6 L97.2 48.3 L91.5 47.7 L86.2 45.5 L80.6 44.9 L75.3 47.0 L70.8 50.5 L65.7 52.9 L60.0 53.8 L54.4 52.9 L49.2 50.5 L44.7 47.0 L39.4 44.9 L33.8 45.5 L28.5 47.7 L22.8 48.3 L17.4 46.6 L13.1 42.9 L10.5 37.8Z'},
- {k:'arcs',cat:1,sys:1,code:'XL04',n:'أقواس معلّقة',p:{layout:'arcs',fshape:'circle',D:2.4,arN:5,arW:.9,arV:.6,rsp:.25,top:.25,H:1.25,gap:.015,ribbon:1,cmode:'strand',cblend:0},svg:'M10 8Q60 72 110 8M26 8Q60 54 94 8M42 8Q60 36 78 8'},
+ {k:'arcs',cat:1,sys:1,code:'XL04',n:'أقواس معلّقة',p:{layout:'arcs',fshape:'circle',D:2.4,arN:3,arW:.9,arV:.6,stag:1,top:.25,H:1.25,gap:.015,ribbon:1,cmode:'strand',cblend:0},svg:'M14 8Q18 56 44 52Q66 48 70 10M34 8Q44 62 74 56Q100 50 106 12M8 14Q40 40 62 44Q92 46 98 6'},
  {k:'m12',cat:1,sys:1,shp:'m12',code:'XL03',n:'الملتقى',ceil:500,spot:{mode:'manual',n:90},p:{layout:'twin',fshape:'rect',FL:20,FW:4.65,twX:5,twW:1.2,twZ:.55,twT:2.5,wsp:.069,per:3,gap:.07,H:2.6,cmode:'strand',cblend:0},svg:'M6 32Q30 6 60 32T114 32M6 32Q30 58 60 32T114 32'},
  /* more ideas */
  {k:'sky',code:'SK01',n:'سكايلايت',p:{layout:'lines',fshape:'rect',FL:3.4,FW:3.1,lnA:'90~220',lnB:'80~240',lnM:.05,lnE:0,wsp:.13,prof:'bowl',amp:.45,H:1.6,cmode:'mix'},svg:'M10 8H110V56H10ZM10 24H110M10 40H110M40 8V56M80 8V56'},
@@ -2558,7 +2581,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=16'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=21'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
