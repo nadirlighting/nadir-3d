@@ -880,41 +880,42 @@ const LAYOUTS={
     overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`).join('')}
   },
   arcs:{name:'أقواس معلّقة (كرات)',group:'قوس',
-    sliders:[['arN','عدد الأقواس',1,12,1],['arW','عرض القوس الأمامي (من قطر الثريا)',20,100,1,'%'],['arV','اختلاف الأقواس (حجم وإزاحة وميلان، مثل الصورة)',0,100,1,'%'],['rsp','المسافة بين قوس وقوس (للخلف)',5,100,1,'cm'],['wsp','المسافة بين خيط وخيط',5,50,1,'cm'],['top','أعلى حجر تحت السقف (طرف القوس)',5,500,5,'cm'],['gap','الفراغ بين كرة وكرة على القوس',0,30,1,'cm'],['ribbon','صفوف الكرات بالقوس',1,4,1],['rgap','المسافة بين صف وصف',4,40,1,'cm']],
+    sliders:[['arN','عدد الأقواس',1,12,1],['arW','عرض القوس الأمامي (من قطر الثريا)',20,100,1,'%'],['arV','زحف القوس الداخلي يمين ويسار',0,100,1,'%'],['rsp','المسافة بين قوس والقوس اللي ببطنه',5,100,1,'cm'],['wsp','المسافة بين خيط وخيط',5,50,1,'cm'],['top','أعلى حجر تحت السقف (طرف القوس)',5,500,5,'cm'],['gap','الفراغ بين كرة وكرة على القوس',0,30,1,'cm'],['ribbon','صفوف الكرات بالقوس',1,4,1],['rgap','المسافة بين صف وصف',4,40,1,'cm']],
     // Dec 13 2026, from Ghaith's photo of U-shaped LED tubes hanging between canopies: each tube becomes a U of stones.
-    // Changed the same day on his ask: the arcs never cross. They are layered: the biggest (deepest) arc in front, each arc behind it smaller,
-    // one row of ceiling points per arc (rows rsp apart), wires evenly spaced along each row. Then, like his photo, arV gives each arc its own
-    // size, slide left/right, start height and a small turn; the turn is capped so a row never comes closer than a stone to the next row.
-    // Steep sides stack several stones on one wire.
+    // Changed the same day on his ask: arcs never cross and sit one inside the belly of the next, in one plane, like his photo:
+    // the biggest and deepest outside, each next arc narrower and shallower inside it (rsp = the gap between an arc and the one inside it).
+    // All the wires are on one straight ceiling line, evenly spaced; where arcs overlap one wire carries a stone of each, the outer one lowest.
+    // arV slides each inner arc a little left or right inside the one around it (never touching it). Steep sides stack several stones on one wire.
     build(){
       const [a,b]=half(),N=Math.max(1,P.arN|0),W=Math.min(1,Math.max(.2,P.arW==null?.8:P.arW)),V=Math.min(1,Math.max(0,P.arV==null?.5:P.arV));
       const L0=P.orient==='vertical'?L:(VOLSHAPES[TYPES[0].shape]?TV:TH), Ls=Math.max(L0,TH), step=Math.max(.02,Ls+P.gap), rb=Math.max(1,P.ribbon|0), top0=Math.min(P.top,P.H*.6);
       const reach=(ox,oz,cx,cz)=>{let lo=0,hi=Math.max(a,b)*2.2;if(!inside(ox,oz,.02))return 0;for(let k=0;k<30;k++){const t=(lo+hi)/2;inside(ox+cx*t,oz+cz*t,.02)?lo=t:hi=t}return lo};
-      const Lh=Math.max(Ls,P.orient==='vertical'?Wd:Math.max(L,Wd)); /* how wide a stone is seen from the ceiling: wires and rows never closer than this */
+      const Lh=Math.max(Ls,P.orient==='vertical'?Wd:Math.max(L,Wd)); /* how wide a stone is seen from the ceiling: wires never closer than this */
       const ws=Math.max(Lh*1.05,Math.min(Math.max(step,Lh*1.05),P.wsp||step));
-      const rg=N>1?Math.max(Lh*1.05,Math.min(P.rsp||.25,2*b*.9/(N-1))):0;
-      const hgt0=Math.max(step,P.H-top0-(rb-1)*P.rgap);
-      const stones=[],cols=[],ARC=[];
+      const along=a>=b, dx=along?1:0, dz=along?0:1; /* the line runs along the long side of the ceiling shape */
+      const ext=Math.min(reach(0,0,dx,dz),reach(0,0,-dx,-dz));
+      const gw=Math.max(ws,Math.round(Math.max(P.rsp||.15,ws)/ws)*ws), gh=Math.max(step,(P.rsp||.15),(rb-1)*P.rgap+step);
+      const stones=[],cols=new Map(),ARC=[];let c=Math.max(ws,Math.floor(ext*W*.98/ws+1e-6)*ws), ctr=0, hgt=Math.max(step,P.H-top0-(rb-1)*P.rgap), made=0;
       for(let i=0;i<N;i++){
-        const h1=hash01(i*7+3,P.seed+41),h2=hash01(i*13+5,P.seed+43),h3=hash01(i*17+11,P.seed+47),h4=hash01(i*29+1,P.seed+53);
-        const f=(N>1?1-.5*i/(N-1):1)*(1+V*(h1-.5)*.45), oz=((N-1)/2-i)*rg; /* i=0 is the front (towards the viewer), the biggest */
-        const ox=Math.round(V*(h2-.5)*a*.5/ws)*ws, shift=Math.max(0,(rg-Lh*1.05)/2);
-        const ext0=Math.min(reach(ox,oz,1,0),reach(ox,oz,-1,0)), c0=Math.max(ws,Math.floor(Math.min(ext0*.98,Math.max(ws,ext0*W*f))/ws+1e-6)*ws);
-        const ang=N>1?(h3-.5)*2*V*Math.asin(Math.min(.5,shift/c0)):0, cx=Math.cos(ang),cz=Math.sin(ang);
-        const ext=Math.min(reach(ox,oz,cx,cz),reach(ox,oz,-cx,-cz)), c=Math.max(ws,Math.min(c0,Math.floor(ext*.98/ws+1e-6)*ws));
-        const tp=top0+V*h4*Math.min(.3,(P.H-top0)*.3), hgt=Math.max(step,Math.min(P.H-tp-(rb-1)*P.rgap,hgt0*f));
-        ARC.push([[ox-cx*c,oz-cz*c],[ox+cx*c,oz+cz*c]]);
+        if(i){const h=hash01(i*13+5,P.seed+43), nc=c-gw, slack=Math.max(0,Math.floor((nc-ws)/ws)*ws-ws*2);
+          const sh=Math.round(V*(h-.5)*2*Math.min(slack,gw*2)/ws)*ws; /* slide inside the outer arc, keeping a full gap on both sides */
+          c=nc-Math.abs(sh);ctr+=sh;hgt-=gh+Math.abs(sh)*hgt/Math.max(c+Math.abs(sh),1e-6)*.5}
+        if(c<ws||hgt<step)break;
+        const tp=top0;made++;
+        ARC.push([[(ctr-c)*dx,(ctr-c)*dz],[(ctr+c)*dx,(ctr+c)*dz]]);
         const W2=new Map();let last=null;
-        const M=900;for(let k=0;k<=M;k++){const th=Math.PI*k/M,u=c*Math.cos(th),d0=tp+hgt*Math.sin(th),q=Math.round((u+c)/ws),uq=-c+q*ws;
+        const M=900;for(let k=0;k<=M;k++){const th=Math.PI*k/M,u=c*Math.cos(th),d0=tp+hgt*Math.sin(th),q=Math.round((ctr+u)/ws),uq=q*ws;
           const arr=W2.get(q)||[];if(arr.some(v=>Math.abs(v-d0)<step-1e-6))continue;
           if(last&&Math.hypot(uq-last[0],d0-last[1])<step*.98)continue;
+          const x=uq*dx,z=uq*dz;let col=cols.get(q);
+          if(col&&col.stones.some(t=>t.sn!==i&&Math.abs(t.d-d0)<step*.98))continue; /* the arc around it already has a stone here */
           arr.push(d0);W2.set(q,arr);last=[uq,d0];
-          const x=ox+cx*uq,z=oz+cz*uq;
-          let col=cols.find(c2=>c2.s===i&&c2.q===q);if(!col){col={s:i,q,x,z,stones:[]};cols.push(col)}
+          if(!col){col={s:i,q,x,z,stones:[]};cols.set(q,col)}
           for(let w=0;w<rb;w++){const d=d0+w*P.rgap;if(col.stones.some(t=>Math.abs(t.d-d)<Ls*1.02))continue;
-            const st={x,z,d,i:k,w,sn:i,yaw:-ang,tilt:0,ord:i*10000+k*10+w};stones.push(st);col.stones.push(st)}}}
+            const st={x,z,d,i:k,w,sn:i,yaw:along?0:-Math.PI/2,tilt:0,ord:i*10000+k*10+w};stones.push(st);col.stones.push(st)}}}
+      const C=[...cols.values()].sort((p,q)=>p.q-q.q);
       FLOWS=ARC;
-      return {stones,cols,info:`${N} أقواس ورا بعض (الكبير قدّام، ما تتقاطع)، ${cols.length} خيط و${stones.length} حجر، كل قوس صف خيوط منتظم: بين خيط وخيط ${cm(ws)} سم`+(N>1?`، بين صف وصف ${cm(rg)} سم`:'')};
+      return {stones,cols:C,info:`${made} أقواس، كل قوس ببطن اللي أكبر منه (ما تتقاطع)، ${C.length} خيط على خط واحد بالسقف كل ${cm(ws)} سم، ${stones.length} حجر`+(made<N?`. ما وسع غير ${made} أقواس، كبّر العرض أو النزول أو قلّل المسافة بين قوس وقوس`:'')};
     },
     overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".55"/>`).join('')}
   },
@@ -1181,7 +1182,7 @@ const IDEAS=[
  {k:'xl02',cat:1,code:'XL02',n:'مدار',p:{layout:'rings',fshape:'oval',FL:5.1,FW:4.0,rings:2,ringGap:.3,center:0,prof:'wave',amp:.3,waves:2,vol:.45,H:.9},svg:'M10 32Q20 10 50 22Q80 6 108 26Q100 54 64 44Q30 58 10 32Z'},
  {k:'l03',cat:1,code:'L03',n:'هرم الكرات',ceil:640,p:{layout:'scatter',fshape:'circle',D:.7,msp:.1,dens:1,per:1,prof:'pyr',amp:3.75,H:4,cmode:'angle',cblend:.1},svg:'M20 6H100L60 62ZM40 14a3 3 0 1 0 .1 0M78 16a3 3 0 1 0 .1 0M60 22a3 3 0 1 0 .1 0M48 32a3 3 0 1 0 .1 0M70 34a3 3 0 1 0 .1 0M58 44a3 3 0 1 0 .1 0M60 56a3 3 0 1 0 .1 0'},
  {k:'cloud2',code:'P20',n:'غيمة شرائط',shp:'cloud2',spot:{mode:'manual',n:14},p:{layout:'contour',fshape:'poly',poly:CLOUD2,FL:1.85,FW:.73,cring:4,per:1,H:1.2},svg:'M10.0 34.0 L11.1 28.4 L14.4 23.7 L19.2 20.6 L24.8 19.7 L30.2 20.9 L35.6 23.0 L41.2 22.6 L46.2 19.9 L50.8 16.5 L56.2 14.6 L61.9 14.3 L67.5 15.7 L72.3 18.6 L77.0 22.0 L82.5 23.2 L88.1 21.8 L93.3 19.8 L99.1 20.1 L104.2 22.5 L108.0 26.7 L109.8 32.1 L109.5 37.8 L106.9 42.9 L102.6 46.6 L97.2 48.3 L91.5 47.7 L86.2 45.5 L80.6 44.9 L75.3 47.0 L70.8 50.5 L65.7 52.9 L60.0 53.8 L54.4 52.9 L49.2 50.5 L44.7 47.0 L39.4 44.9 L33.8 45.5 L28.5 47.7 L22.8 48.3 L17.4 46.6 L13.1 42.9 L10.5 37.8Z'},
- {k:'arcs',cat:1,sys:1,code:'XL04',n:'أقواس معلّقة',p:{layout:'arcs',fshape:'circle',D:2.4,arN:5,arW:.9,arV:.6,rsp:.25,top:.25,H:1.25,gap:.015,ribbon:1,cmode:'strand',cblend:0},svg:'M10 8Q60 72 110 8M26 8Q60 54 94 8M42 8Q60 36 78 8'},
+ {k:'arcs',cat:1,sys:1,code:'XL04',n:'أقواس معلّقة',p:{layout:'arcs',fshape:'circle',D:2.4,arN:4,arW:.95,arV:.4,rsp:.15,top:.25,H:1.25,gap:.015,ribbon:1,cmode:'strand',cblend:0},svg:'M10 8Q60 72 110 8M26 8Q60 54 94 8M42 8Q60 36 78 8'},
  {k:'m12',cat:1,sys:1,shp:'m12',code:'XL03',n:'الملتقى',ceil:500,spot:{mode:'manual',n:90},p:{layout:'twin',fshape:'rect',FL:20,FW:4.65,twX:5,twW:1.2,twZ:.55,twT:2.5,wsp:.069,per:3,gap:.07,H:2.6,cmode:'strand',cblend:0},svg:'M6 32Q30 6 60 32T114 32M6 32Q30 58 60 32T114 32'},
  /* more ideas */
  {k:'sky',code:'SK01',n:'سكايلايت',p:{layout:'lines',fshape:'rect',FL:3.4,FW:3.1,lnA:'90~220',lnB:'80~240',lnM:.05,lnE:0,wsp:.13,prof:'bowl',amp:.45,H:1.6,cmode:'mix'},svg:'M10 8H110V56H10ZM10 24H110M10 40H110M40 8V56M80 8V56'},
@@ -2564,7 +2565,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=17'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=18'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
