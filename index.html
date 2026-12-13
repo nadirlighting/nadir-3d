@@ -880,7 +880,7 @@ const LAYOUTS={
     overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`).join('')}
   },
   arcs:{name:'أقواس معلّقة (كرات)',group:'قوس',
-    sliders:[['arN','عدد الأقواس',1,12,1],['arW','عرض القوس بالسقف (من قطر الثريا)',20,100,1,'%'],['arV','حجم المثلث اللي ترسمه الخطوط بالسقف',0,100,1,'%'],['wsp','المسافة بين خيط وخيط',5,50,1,'cm'],['top','أعلى حجر تحت السقف (طرف القوس)',5,500,5,'cm'],['gap','الفراغ بين كرة وكرة على القوس',0,30,1,'cm'],['ribbon','صفوف الكرات بالقوس',1,4,1],['rgap','المسافة بين صف وصف',4,40,1,'cm']],
+    sliders:[['arN','عدد الأقواس',1,12,1],['arW','عرض القوس بالسقف (من قطر الثريا)',20,100,1,'%'],['arV','حجم المثلث اللي ترسمه الخطوط بالسقف',0,100,1,'%'],['wsp','المسافة بين خيط وخيط',5,50,1,'cm'],['stag','املأ الفراغات: بالتقاطع كرتين على نفس الخيط',0,1,1,'bool'],['top','أعلى حجر تحت السقف (طرف القوس)',5,500,5,'cm'],['gap','الفراغ بين كرة وكرة على القوس',0,30,1,'cm'],['ribbon','صفوف الكرات بالقوس',1,4,1],['rgap','المسافة بين صف وصف',4,40,1,'cm']],
     // Dec 13 2026, from Ghaith's photo of U-shaped LED tubes hanging between canopies: each tube becomes a U of stones.
     // On the ceiling every arc is a straight line (its two ends hang from the ceiling); the lines turn around the centre and are a little off it,
     // so they cross like the photo. Along the arc the stones follow a U (steep near the ends, round at the bottom); each stone hangs on its own wire,
@@ -920,10 +920,14 @@ const LAYOUTS={
           if(W2.lastP&&Math.hypot(uq-W2.lastP[0],d0-W2.lastP[1])<step*.98)continue;
           arr.push(d0);W2.set(q,arr);W2.lastP=[uq,d0];
           const x=ox+cx*uq,z=oz+cz*uq;
-          for(let w=0;w<rb;w++){const d=d0+w*P.rgap;
-            if(stones.some(t=>t.sn!==i&&Math.hypot(t.x-x,t.z-z)<Lh*1.02&&Math.abs(t.d-d)<step))continue; /* never touch a stone of another arc */
-            let col=snap(x,z,Lh*1.02);if(!col){col={s:i,x,z,stones:[]};cols.push(col)} /* close to another arc's wire: hang on that same wire */
-            if(col.stones.some(t=>Math.abs(t.d-d)<step*.98))continue;
+          for(let w=0;w<rb;w++){
+            let d=d0+w*P.rgap;const clash=stones.find(t=>t.sn!==i&&Math.hypot(t.x-x,t.z-z)<Lh*1.02&&Math.abs(t.d-d)<step);
+            if(clash&&!P.stag)continue; /* never touch a stone of another arc */
+            let col=clash?cols.find(c2=>c2.stones.includes(clash)):snap(x,z,Lh*1.02);if(!col){col={s:i,x,z,stones:[]};cols.push(col)} /* close to another arc's wire: hang on that same wire */
+            if(col.stones.some(t=>Math.abs(t.d-d)<step*.98)){if(!P.stag)continue;
+              /* «املأ الفراغات» (Dec 13, his ask): where two arcs meet, the wire carries 2 stones: this one goes right above the other arc's stone */
+              for(let g=0;g<6&&col.stones.some(t=>Math.abs(t.d-d)<step*.98);g++)d=Math.min(...col.stones.filter(t=>Math.abs(t.d-d)<step*.98).map(t=>t.d))-step;
+              if(d<.03||col.stones.some(t=>Math.abs(t.d-d)<step*.98))continue}
             const st={x:col.x,z:col.z,d,i:k,w,sn:i,yaw:-ph,tilt:0,ord:i*10000+k*10+w};stones.push(st);col.stones.push(st);n++}}}
       FLOWS=ARC;
       const nx=cols.filter(c=>new Set(c.stones.map(t=>t.sn)).size>1).length;
@@ -1194,7 +1198,7 @@ const IDEAS=[
  {k:'xl02',cat:1,code:'XL02',n:'مدار',p:{layout:'rings',fshape:'oval',FL:5.1,FW:4.0,rings:2,ringGap:.3,center:0,prof:'wave',amp:.3,waves:2,vol:.45,H:.9},svg:'M10 32Q20 10 50 22Q80 6 108 26Q100 54 64 44Q30 58 10 32Z'},
  {k:'l03',cat:1,code:'L03',n:'هرم الكرات',ceil:640,p:{layout:'scatter',fshape:'circle',D:.7,msp:.1,dens:1,per:1,prof:'pyr',amp:3.75,H:4,cmode:'angle',cblend:.1},svg:'M20 6H100L60 62ZM40 14a3 3 0 1 0 .1 0M78 16a3 3 0 1 0 .1 0M60 22a3 3 0 1 0 .1 0M48 32a3 3 0 1 0 .1 0M70 34a3 3 0 1 0 .1 0M58 44a3 3 0 1 0 .1 0M60 56a3 3 0 1 0 .1 0'},
  {k:'cloud2',code:'P20',n:'غيمة شرائط',shp:'cloud2',spot:{mode:'manual',n:14},p:{layout:'contour',fshape:'poly',poly:CLOUD2,FL:1.85,FW:.73,cring:4,per:1,H:1.2},svg:'M10.0 34.0 L11.1 28.4 L14.4 23.7 L19.2 20.6 L24.8 19.7 L30.2 20.9 L35.6 23.0 L41.2 22.6 L46.2 19.9 L50.8 16.5 L56.2 14.6 L61.9 14.3 L67.5 15.7 L72.3 18.6 L77.0 22.0 L82.5 23.2 L88.1 21.8 L93.3 19.8 L99.1 20.1 L104.2 22.5 L108.0 26.7 L109.8 32.1 L109.5 37.8 L106.9 42.9 L102.6 46.6 L97.2 48.3 L91.5 47.7 L86.2 45.5 L80.6 44.9 L75.3 47.0 L70.8 50.5 L65.7 52.9 L60.0 53.8 L54.4 52.9 L49.2 50.5 L44.7 47.0 L39.4 44.9 L33.8 45.5 L28.5 47.7 L22.8 48.3 L17.4 46.6 L13.1 42.9 L10.5 37.8Z'},
- {k:'arcs',cat:1,sys:1,code:'XL04',n:'أقواس معلّقة',p:{layout:'arcs',fshape:'circle',D:2.4,arN:3,arW:.9,arV:.6,top:.25,H:1.25,gap:.015,ribbon:1,cmode:'strand',cblend:0},svg:'M14 8Q18 56 44 52Q66 48 70 10M34 8Q44 62 74 56Q100 50 106 12M8 14Q40 40 62 44Q92 46 98 6'},
+ {k:'arcs',cat:1,sys:1,code:'XL04',n:'أقواس معلّقة',p:{layout:'arcs',fshape:'circle',D:2.4,arN:3,arW:.9,arV:.6,stag:1,top:.25,H:1.25,gap:.015,ribbon:1,cmode:'strand',cblend:0},svg:'M14 8Q18 56 44 52Q66 48 70 10M34 8Q44 62 74 56Q100 50 106 12M8 14Q40 40 62 44Q92 46 98 6'},
  {k:'m12',cat:1,sys:1,shp:'m12',code:'XL03',n:'الملتقى',ceil:500,spot:{mode:'manual',n:90},p:{layout:'twin',fshape:'rect',FL:20,FW:4.65,twX:5,twW:1.2,twZ:.55,twT:2.5,wsp:.069,per:3,gap:.07,H:2.6,cmode:'strand',cblend:0},svg:'M6 32Q30 6 60 32T114 32M6 32Q30 58 60 32T114 32'},
  /* more ideas */
  {k:'sky',code:'SK01',n:'سكايلايت',p:{layout:'lines',fshape:'rect',FL:3.4,FW:3.1,lnA:'90~220',lnB:'80~240',lnM:.05,lnE:0,wsp:.13,prof:'bowl',amp:.45,H:1.6,cmode:'mix'},svg:'M10 8H110V56H10ZM10 24H110M10 40H110M40 8V56M80 8V56'},
@@ -2577,7 +2581,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=20'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=21'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
