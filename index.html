@@ -1034,7 +1034,12 @@ function applyProfile(cols){ // raise whole wires; the lowest wire stays at H
 }
 function build(){
   const LY=LAYOUTS[P.layout], R=LY.build();let cols=R.cols.filter(c=>c.stones.length);
-  if(P.fade>0&&cols.length>4){ /* تلاشي: wires thin out toward one side, so the piece dissolves into the air */
+  if(P.fade>0&&P.fdir==='down'&&cols.length>4){ /* الذيل يخف: stones drop away toward the bottom of the piece, but every wire stays on the ceiling (at least one stone), so the ceiling points keep their order */
+    const ds=cols.map(c=>Math.max(...c.stones.map(t=>t.d))),lo=Math.min(...ds),hi=Math.max(...ds);
+    cols.forEach((c,ci)=>{const u=hi>lo?(ds[ci]-lo)/(hi-lo):0,e=Math.min(1,Math.max(0,(u-.5)/.5)),keep=1-P.fade*e*e*(3-2*e);if(keep>=1)return;
+      const ok=c.stones.map((t,k)=>hash01(Math.round((c.x*1000+11)*29+(c.z*1000+5)*19)+k*13,(P.seed|0)+211)<=keep);if(!ok.some(Boolean))ok[Math.floor(c.stones.length/2)]=true;
+      c.stones.forEach((t,k)=>{if(!ok[k])t.cut=1});c.stones=c.stones.filter((t,k)=>ok[k])})}
+  else if(P.fade>0&&cols.length>4){ /* تلاشي: wires thin out toward one side, so the piece dissolves into the air */
     const [a,b]=half();cols=cols.filter(c=>{const ux=c.x/Math.max(a,1e-6),uz=c.z/Math.max(b,1e-6),r=Math.min(1,Math.hypot(ux,uz));
       const t=P.fdir==='start'?(1-ux)/2:P.fdir==='edge'?r:P.fdir==='center'?1-r:P.fdir==='both'?Math.abs(ux):(ux+1)/2;
       const e=Math.min(1,Math.max(0,(t-0.15)/0.85)),keep=1-P.fade*Math.pow(e*e*(3-2*e),0.9);
@@ -1382,8 +1387,11 @@ function computeModel(st){
   if(f.w2)R.cols.forEach(c=>{const t0=c.stones[0];if(t0&&t0.f===f)c.stones.forEach(t=>{if(t.f===f)t.v=t0.v;t.yaw=t0.yaw})}); /* two wires hold every piece on them: one size, one direction */
   { /* فرة الحجر: the customer turns the stones by hand (an angle) or picks a pattern; every stone on one wire turns together */
     const ym=P.yawMode||'auto',ya=(P.yawA||0)*Math.PI/180,yr=(P.yawR||0)*Math.PI/180;
+    /* الوسط ذهبي: wires in the middle of the drop turn their gold inside to the front (yawA picks the front), the top and the tail show their white back there (the catalogue's S01 spiral) */
+    const BAND=new Map();if(ym==='band'){const W=R.cols.filter(c=>c.stones.length),ds=W.map(c=>Math.min(...c.stones.map(t=>t.d))),lo=Math.min(...ds),hi=Math.max(...ds);
+      W.forEach((c,i)=>{const u=hi>lo?(ds[i]-lo)/(hi-lo):.5,j=(hsh(i*5.3+2)-.5)*.12;BAND.set(c,u+j>.3&&u+j<.8)})}
     if(ym!=='auto'||ya||yr)R.cols.forEach((c,ci)=>{if(!c.stones.length)return;const t0=c.stones[0];
-      let base=ym==='one'?0:ym==='radial'?-Math.atan2(c.z,c.x):ym==='tang'?-Math.atan2(c.z,c.x)+Math.PI/2:ym==='alt'?(ci%2?Math.PI/2:0):ym==='rand'?hsh(ci*7.7+3)*Math.PI:t0.yaw;
+      let base=ym==='one'?0:ym==='radial'?-Math.atan2(c.z,c.x):ym==='band'?(BAND.get(c)?Math.PI:0):ym==='tang'?-Math.atan2(c.z,c.x)+Math.PI/2:ym==='alt'?(ci%2?Math.PI/2:0):ym==='rand'?hsh(ci*7.7+3)*Math.PI:t0.yaw;
       if(ym==='radial'||ym==='tang'){if(Math.hypot(c.x,c.z)<1e-3)base=0}
       const y=base+(ym==='rand'?0:ya)+(yr?(hsh(ci*3.3+11)-.5)*2*yr:0);c.stones.forEach(t=>t.yaw=y)})}
   /* أقل نزول: squeeze or stretch the heights so the highest stone sits where the customer wants, the lowest stays at H */
@@ -2073,7 +2081,7 @@ const SHAPEN={circle:'دائري',oval:'بيضوي',rect:'مستطيل',leaf:'و
 const VSH={uniform:'منتظم',ellipsoid:'أسمك بالوسط',lens:'عدسة',edge:'أسمك بالأطراف',tips:'مدبب الطرفين'};
 const CMO={seq:'تسلسل على الخيط',mix:'مخلوط',height:'حسب الارتفاع',radial:'من الوسط للأطراف',length:'على الطول',angle:'على الدوران',strand:'كل سلسلة بلون',random:'عشوائي'};
 const SDIR={start:'البداية أعلى',end:'النهاية أعلى'};
-const FDIR={end:'نهاية الطول',start:'بداية الطول',both:'الطرفين',edge:'الأطراف',center:'الوسط'};
+const FDIR={down:'الذيل تحت يخف',end:'نهاية الطول',start:'بداية الطول',both:'الطرفين',edge:'الأطراف',center:'الوسط'};
 const openG=new Set(['layout']);
 function slider(k,def){
   let [lab,mn,mx,stp,u]=def;const p=k==='rgp'?Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/1000:k==='ssp'?Math.round(spiralLen(S.P)/Math.max(4,S.P.spt|0)/(S.P.taper>0?1:Math.max(1,S.P.strands|0))*1000)/1000:k==='skE'?(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)/2+(S.P.skOX||0)):S.P[k];if(k==='skE')mx=Math.max(0,Math.round(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)*100));if(k==='gap')lab+=' (يشتغل إذا أكثر من حجر على الخيط)';
@@ -2084,7 +2092,7 @@ function slider(k,def){
   return `<div class="sl"><label for="s_${k}">${lab}<b id="o_${k}">${showV(val,u)}</b></label><input type="range" id="s_${k}" data-p="${k}" data-u="${u}" min="${u==='cm'&&mn<1&&mx<=1?mn*100:mn}" max="${mx}" step="${stp}" value="${val}" ${lock?'disabled':''}></div>`;
 }
 const showV=(v,u)=>u==='°'?`${(+v).toLocaleString('ar-IQ')}°`:u==='cm'?`${(+v).toLocaleString('ar-IQ')} سم`:u==='%'?`${Math.round(v*100)}٪`:(+v).toLocaleString('ar-IQ');
-const YAWM={auto:'حسب التصميم',one:'كلها باتجاه واحد',radial:'شعاعي للمركز',tang:'يلف ويه الدائرة',alt:'متناوب (صليب)',rand:'عشوائي كامل'};
+const YAWM={auto:'حسب التصميم',band:'الوسط ذهبي للواجهة والطرفين أبيض (الزاوية تختار الواجهة)',one:'كلها باتجاه واحد',radial:'شعاعي للمركز',tang:'يلف ويه الدائرة',alt:'متناوب (صليب)',rand:'عشوائي كامل'};
 const chips=(key,map)=>`<div class="opts">${Object.entries(map).map(([k,n])=>`<button class="o ${S.P[key]===k?'on':''}" data-set="${key}" data-v="${k}">${n}</button>`).join('')}</div>`;
 function group(id,title,hint,body){return `<details class="grp" data-g="${id}" ${openG.has(id)?'open':''}><summary>${title}${hint?`<small>${hint}</small>`:''}</summary><div class="gin">${body}</div></details>`}
 function itemName(k){const [fk,ck]=k.includes(':')?k.split(':'):[S.fam,k],ff=FAM(fk)||FAM(S.fam);return `${ff.ar||''} ${((ff.cols||[]).find(c=>c.k===ck)||{n:ck}).n}`.trim()}
@@ -2581,7 +2589,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=21'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=22'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
