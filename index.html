@@ -94,6 +94,8 @@ details.grp>summary small{color:var(--mut);font-weight:600;font-size:13px;margin
 .sl{margin:12px 0 4px}
 .sl label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15px;color:var(--mut);font-weight:600}
 .sl label b{color:var(--tx);font-size:17px;white-space:nowrap}
+.sl label b{cursor:pointer;border-bottom:1px dashed rgba(236,214,160,.55);padding:0 2px}
+.sl label b input{width:5.5em;font:inherit;padding:2px 6px;border-radius:6px;border:1px solid #ECD6A0;background:transparent;color:inherit;text-align:center}
 .sl input[type=range]{width:100%;height:40px;margin:2px 0 0;background:none;-webkit-appearance:none;appearance:none}
 .sl input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--gold2),#3a352d)}
 .sl input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#3a352d}
@@ -1181,6 +1183,7 @@ const FAM=k=>FAMS.find(f=>f.k===k);
 const KF=(k,fk)=>FAM(String(k).includes(':')?String(k).split(':')[0]:(fk||S.fam))||FAM(fk||S.fam);
 const CO=(k,fk)=>{const f=KF(k,fk),c=String(k).includes(':')?String(k).split(':')[1]:k;return f.cols.find(x=>x.k===c)||f.cols[0]};
 const fullK=(k,fk)=>String(k).includes(':')?k:fk+':'+k;
+const TYK=k=>String(k).replace(/[^A-Za-z0-9]/g,''); /* كل حجر بروحه: per-stone turn keys ya_/yr_/yt_ + this */
 const IN=(k,fk,cols)=>{const f=KF(k,fk),c=CO(k,fk);return (cols||[]).some(x=>KF(x,fk)!==FAM(fk))?f.ar+' '+c.n:c.n};
 function normSel(st){ /* the biggest stone sets the spacing; its items keep short keys */
   const full=st.cols.map(k=>fullK(k,st.fam)),r={};full.forEach((k,i)=>r[k]=st.ratio[st.cols[i]]||1);
@@ -1391,15 +1394,22 @@ function computeModel(st){
     const BAND=new Map();if(ym==='band'){const W=R.cols.filter(c=>c.stones.length),ds=W.map(c=>Math.min(...c.stones.map(t=>t.d))),lo=Math.min(...ds),hi=Math.max(...ds);
       W.forEach((c,i)=>{const u=hi>lo?(ds[i]-lo)/(hi-lo):.5,j=(hsh(i*5.3+2)-.5)*.12;BAND.set(c,u+j>.3&&u+j<.8)})}
     if(ym!=='auto'||ya||yr)R.cols.forEach((c,ci)=>{if(!c.stones.length)return;const t0=c.stones[0];
-      let base=ym==='one'?0:ym==='radial'?-Math.atan2(c.z,c.x):ym==='band'?(BAND.get(c)?Math.PI:0):ym==='tang'?-Math.atan2(c.z,c.x)+Math.PI/2:ym==='alt'?(ci%2?Math.PI/2:0):ym==='rand'?hsh(ci*7.7+3)*Math.PI:t0.yaw;
-      if(ym==='radial'||ym==='tang'){if(Math.hypot(c.x,c.z)<1e-3)base=0}
+      let base=ym==='one'?0:ym==='radial'?-Math.atan2(c.z,c.x):ym==='band'?(BAND.get(c)?Math.PI:0):ym==='inside'?-Math.atan2(c.z,c.x)+Math.PI:ym==='tang'?-Math.atan2(c.z,c.x)+Math.PI/2:ym==='alt'?(ci%2?Math.PI/2:0):ym==='rand'?hsh(ci*7.7+3)*Math.PI:t0.yaw;
+      if(ym==='radial'||ym==='tang'||ym==='inside'){if(Math.hypot(c.x,c.z)<1e-3)base=0}
       const y=base+(ym==='rand'?0:ya)+(yr?(hsh(ci*3.3+11)-.5)*2*yr:0);c.stones.forEach(t=>t.yaw=y)})}
+  { /* كل حجر بروحه: each picked stone has its own turn (from above), its own random turn, and its own vertical turn; a wire turns with its first stone */
+    const g=(q,k)=>+P[q+TYK(k)]||0;
+    if(st.cols.some(k=>g('ya_',k)||g('yr_',k)))R.cols.forEach((c,ci)=>{const t0=c.stones[0];if(!t0)return;const a=g('ya_',t0.ck)*Math.PI/180,r=g('yr_',t0.ck)*Math.PI/180;if(!a&&!r)return;
+      const y=t0.yaw+a+(r?(hsh(ci*4.7+19)-.5)*2*r:0);c.stones.forEach(t=>t.yaw=y)})}
   /* أقل نزول: squeeze or stretch the heights so the highest stone sits where the customer wants, the lowest stays at H */
   if(P.minT>0){ /* move whole wires (their lowest stone scaled), so the gap between stones on one wire never changes */
     const hi=P.H,top=Math.min(P.minT,hi-.02),W=R.cols.filter(c=>c.stones.length).map(c=>{const ds=c.stones.map(t=>t.d),lo=Math.max(...ds);return {c,lo,span:lo-Math.min(...ds)}});
     let k=Infinity;W.forEach(w=>{if(hi-w.lo>.005)k=Math.min(k,(hi-top-w.span)/(hi-w.lo))});
     if(isFinite(k)){k=Math.max(0,k);W.forEach(w=>{const sh=(hi-(hi-w.lo)*k)-w.lo;w.c.stones.forEach(t=>t.d+=sh)})}}
   orient(f,R);
+  if(P.yawMode==='inside')R.stones.forEach(t=>{const k=(t.f||f).kind;if(k==='bowl'||k==='leaf'||k==='dish')t.tz=Math.PI/2+(hsh(t.k+.41)-.5)*.1}); /* ذهبي لجوّه: the cup stands up with its gold inside facing the middle of the piece, the white back facing out */
+  if(st.cols.some(k=>+P['yt_'+TYK(k)]))R.stones.forEach(t=>{const v=+P['yt_'+TYK(t.ck)]||0;if(v)t.tz=(t.tz||0)+v*Math.PI/180});
+  if(st.cols.some(k=>+P['yh_'+TYK(k)]))R.stones.forEach(t=>{const v=+P['yh_'+TYK(t.ck)]||0;t.rl=v?v*Math.PI/180:0}); /* فرة أفقية: the stone turns round its own cup axis, so it can lie on its side while its belly keeps facing the same way */
   R.moved=st.arr?resolve(f,R):0;refreshWires(R);
   if(f.w2){const out=[];R.cols.forEach(c=>{const t0=c.stones[0];if(!t0||t0.f!==f){out.push(c);return}
       const sp=f.w2[t0.v]||f.w2.L||.08,ux=Math.cos(t0.yaw),uz=-Math.sin(t0.yaw),cx=c.x,cz=c.z;
@@ -1748,7 +1758,7 @@ function buildGroup(st,M){
     meshes.forEach(m=>{m.frustumCulled=false;grp.add(m)});
     ids.forEach((si,j)=>slots[si]={meshes,j});
   }
-  const fin=M.stones.map(t=>{e.set(t.tx,t.yaw,t.tz);return {p:new THREE.Vector3(t.x,-t.d,t.z),q:new THREE.Quaternion().setFromEuler(e)}});
+  const fin=M.stones.map(t=>{e.set(t.tx,t.yaw,t.tz);const qq=new THREE.Quaternion().setFromEuler(e);if(t.rl)qq.multiply(new THREE.Quaternion().setFromAxisAngle(UP,t.rl));return {p:new THREE.Vector3(t.x,-t.d,t.z),q:qq}});
   /* crossing stones glow red, and so do wires that pass through a stone */
   const marks=new THREE.Group();marks.userData.mark=1;
   if(M.hits.size){
@@ -2092,7 +2102,7 @@ function slider(k,def){
   return `<div class="sl"><label for="s_${k}">${lab}<b id="o_${k}">${showV(val,u)}</b></label><input type="range" id="s_${k}" data-p="${k}" data-u="${u}" min="${u==='cm'&&mn<1&&mx<=1?mn*100:mn}" max="${mx}" step="${stp}" value="${val}" ${lock?'disabled':''}></div>`;
 }
 const showV=(v,u)=>u==='°'?`${(+v).toLocaleString('ar-IQ')}°`:u==='cm'?`${(+v).toLocaleString('ar-IQ')} سم`:u==='%'?`${Math.round(v*100)}٪`:(+v).toLocaleString('ar-IQ');
-const YAWM={auto:'حسب التصميم',band:'الوسط ذهبي للواجهة والطرفين أبيض (الزاوية تختار الواجهة)',one:'كلها باتجاه واحد',radial:'شعاعي للمركز',tang:'يلف ويه الدائرة',alt:'متناوب (صليب)',rand:'عشوائي كامل'};
+const YAWM={auto:'حسب التصميم',inside:'الذهبي لجوّه الثرية والأبيض لبرّه',band:'الوسط ذهبي للواجهة والطرفين أبيض (الزاوية تختار الواجهة)',one:'كلها باتجاه واحد',radial:'شعاعي للمركز',tang:'يلف ويه الدائرة',alt:'متناوب (صليب)',rand:'عشوائي كامل'};
 const chips=(key,map)=>`<div class="opts">${Object.entries(map).map(([k,n])=>`<button class="o ${S.P[key]===k?'on':''}" data-set="${key}" data-v="${k}">${n}</button>`).join('')}</div>`;
 function group(id,title,hint,body){return `<details class="grp" data-g="${id}" ${openG.has(id)?'open':''}><summary>${title}${hint?`<small>${hint}</small>`:''}</summary><div class="gin">${body}</div></details>`}
 function itemName(k){const [fk,ck]=k.includes(':')?k.split(':'):[S.fam,k],ff=FAM(fk)||FAM(S.fam);return `${ff.ar||''} ${((ff.cols||[]).find(c=>c.k===ck)||{n:ck}).n}`.trim()}
@@ -2128,7 +2138,7 @@ function renderGroups(){
     group('dir','الاتجاه (الفرة)',`${Math.round(p.rot)}°${p.mir?' معكوس':''}`,dirHTML())+
     group('height','النزول والارتفاعات',`${Math.round(p.H*100)} سم`,`${slider('H',SL.H)}${slider('minT',[SL.minT[0],0,995,5,'cm'])}<div class="sl"><label for="s_ceil">ارتفاع السقف من الأرض<b id="o_ceil">${showV(S.ceil,'cm')}</b></label><input type="range" id="s_ceil" data-ceil="1" min="220" max="1200" step="5" value="${S.ceil}"></div><p class="info" id="clearInfo">${M?`أوطى حجر يبعد ${fmt(clear)} سم عن الأرض.`:''}</p>`)+
     group('prof','شكل النزول',PROFILES[p.prof],`${chips('prof',PROFILES)}${p.prof!=='flat'&&p.prof!=='curtain'?'<div class="sub">الشكل يبين من</div>'+chips('sides',{one:'جهة وحدة (قدّام)',both:'الجهتين (قدّام وجانب)'}):''}${p.prof!=='flat'?slider('amp',SL.amp):''}${p.prof!=='curtain'?'<div class="sub">اجمعه وية شكل ثاني (اختياري)</div>'+chips('prof2',Object.fromEntries(Object.entries(PROFILES).filter(([k])=>k!=='curtain'&&(k==='flat'||k!==p.prof)).map(([k,v])=>[k,k==='flat'?'بدون':v])))+(p.prof2&&p.prof2!=='flat'&&p.prof2!==p.prof?slider('amp2',['فرق ارتفاع الشكل الثاني',0,300,5,'cm']):''):''}${waveP?slider('waves',SL.waves):''}${p.prof==='wslope'?slider('wamp',SL.wamp):''}${sdirP?chips('sdir',SDIR):''}${slider('rnd',SL.rnd)}<div class="opts" style="margin-top:10px"><button class="o" data-seed="1">عشوائية جديدة</button></div>`)+
-    group('wire','الحجر على الخيط واللولو','',`${f.kind==='bowl'||f.kind==='leaf'||f.kind==='wave'||f.kind==='dish'?`<div class="sub">وضع الحجر</div>${chips('orient',{flat:'أفقي',vertical:'عمودي',tilted:'مايل'})}`:''}${f.kind!=='sphere'&&f.kind!=='pebble'&&f.kind!=='rock'?`<div class="sub">فرة الحجر (اتجاهه من فوق)</div>${chips('yawMode',YAWM)}${p.yawMode!=='rand'?slider('yawA',SL.yawA):''}${slider('yawR',SL.yawR)}<p class="info">${f.w2?'القطع اللي على نفس الخيطين تلف سوا، والخيطين يلفون وياها.':'تحكم بالفرة يدوياً بالزاوية، أو اختار وحدة من الاختيارات.'}</p>`:''}${M&&M.beadSeq?'<p class="info">اللولو ماشي حسب الترتيب اللي كتبته (0 = لولو).</p>':`${slider('beads',SL.beads)}${p.beads>0?'<div class="sub">مكان اللولو</div>'+chips('beadMode',{top:'فوق الحجر (بين السقف وأول حجر)',along:'على طول الخيط (بين الأحجار)'}):''}`}${p.beads>0||(M&&M.beadSeq)?slider('beadD',SL.beadD):''}${S.cols.length>1&&p.cmode==='seq'?'':`<div class="sub">لو اكتب ترتيب الخيط بالأرقام</div><p class="info">${S.cols.map((k,i)=>`<b>${i+1}</b> = ${itemName(k)}`).join(' · ')} · <b>0</b> = لولو. مثلاً 1 0 0 = حجر وحبتين لولو وهيچ لآخر الخيط.</p>${slider('seqP',['ترتيب الخيط',0,0,0,'txt'])}`}${M&&M.beadTot?`<p class="info">مجموع اللولو ${fmt(M.beadTot)} حبة.</p>`:''}`)+
+    group('wire','الحجر على الخيط واللولو','',`${f.kind==='bowl'||f.kind==='leaf'||f.kind==='wave'||f.kind==='dish'?`<div class="sub">وضع الحجر</div>${chips('orient',{flat:'أفقي',vertical:'عمودي',tilted:'مايل'})}`:''}${f.kind!=='sphere'&&f.kind!=='pebble'&&f.kind!=='rock'?`<div class="sub">فرة الحجر (اتجاهه من فوق)</div>${chips('yawMode',YAWM)}${p.yawMode!=='rand'?slider('yawA',SL.yawA):''}${slider('yawR',SL.yawR)}${S.cols.map(k=>{const s=TYK(k);['ya_','yr_','yt_','yh_'].forEach(q=>{if(S.P[q+s]===undefined)S.P[q+s]=0});return `<div class="sub">${itemName(k)} بروحه</div>${slider('ya_'+s,['فرة هذا الحجر (يلف من فوق)',-180,180,1,'°'])}${slider('yr_'+s,['عشوائية فرته',0,180,1,'°'])}${slider('yt_'+s,['فرته العمودية (يميل لحد ما ينقلب)',-180,180,1,'°'])}${slider('yh_'+s,['فرته الأفقية (ينام على جنبه وبطنه بنفس الاتجاه)',-180,180,1,'°'])}`}).join('')}<p class="info">${f.w2?'القطع اللي على نفس الخيطين تلف سوا، والخيطين يلفون وياها.':'تحكم بالفرة يدوياً بالزاوية، أو اختار وحدة من الاختيارات.'}</p>`:''}${M&&M.beadSeq?'<p class="info">اللولو ماشي حسب الترتيب اللي كتبته (0 = لولو).</p>':`${slider('beads',SL.beads)}${p.beads>0?'<div class="sub">مكان اللولو</div>'+chips('beadMode',{top:'فوق الحجر (بين السقف وأول حجر)',along:'على طول الخيط (بين الأحجار)'}):''}`}${p.beads>0||(M&&M.beadSeq)?slider('beadD',SL.beadD):''}${S.cols.length>1&&p.cmode==='seq'?'':`<div class="sub">لو اكتب ترتيب الخيط بالأرقام</div><p class="info">${S.cols.map((k,i)=>`<b>${i+1}</b> = ${itemName(k)}`).join(' · ')} · <b>0</b> = لولو. مثلاً 1 0 0 = حجر وحبتين لولو وهيچ لآخر الخيط.</p>${slider('seqP',['ترتيب الخيط',0,0,0,'txt'])}`}${M&&M.beadTot?`<p class="info">مجموع اللولو ${fmt(M.beadTot)} حبة.</p>`:''}`)+
     group('fade','التلاشي',p.fade>0?`${Math.round(p.fade*100)}٪`:'بدون',`${slider('fade',SL.fade)}${p.fade>0?`<div class="sub">يتلاشى باتجاه</div>${chips('fdir',FDIR)}`:''}<p class="info">الخيوط تخف تدريجياً لحد ما الثرية تذوب بالهوا من جهة.</p>`)+
     group('vol','الكتلة والتبعثر','',`${slider('vol',SL.vol)}${p.vol>0?`<div class="sub">شكل الكتلة</div>${chips('vshape',VSH)}`:''}${slider('jit',SL.jit)}${slider('drip',SL.drip)}${p.drip>0?slider('dripP',SL.dripP):''}${slider('upj',SL.upj)}`)+
     group('color','توزيع الألوان',S.cols.length>1?CMO[p.cmode]:'لون واحد',S.cols.length>1?`${cntHTML()}${chips('cmode',CMO)}${p.cmode==='seq'?seqHTML():p.cmode!=='mix'&&p.cmode!=='random'?slider('cblend',SL.cblend):''}`:'<p class="info">اختار أكثر من لون من خطوة الحجر حتى توزعهن.</p>')+
@@ -2264,6 +2274,17 @@ document.addEventListener('input',ev=>{
   if(t.dataset.ceil){S.ceil=+t.value;S.hSet=1;$('o_ceil').textContent=showV(S.ceil,'cm');liveSlide();return}
   if(t.dataset.ratio){S.ratio[t.dataset.ratio]=+t.value;const tot=S.cols.reduce((a,x)=>a+(S.ratio[x]||1),0);S.cols.forEach(k=>{const o=$('ro_'+k);if(o)o.textContent=Math.round((S.ratio[k]||1)*100/tot)+'٪'});liveSlide();return}
 });
+/* اكتب الرقم: tap the number of any slider and type the exact value you want (it may go past the slider's ends) */
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.sl label b');if(!b)return;if(b.querySelector('input')){ev.preventDefault();return}
+  const r=b.closest('.sl').querySelector('input[type=range]');if(!r||r.disabled)return;ev.preventDefault();ev.stopPropagation();
+  const u=r.dataset.u,rk=r.dataset.ratio,pct=u==='%';let cur=+r.value;if(pct)cur=Math.round(cur*100);
+  if(rk){const tot=S.cols.reduce((a,x)=>a+(S.ratio[x]||1),0);cur=Math.round((S.ratio[rk]||1)*100/tot)}
+  const old=b.innerHTML;b.innerHTML=`<input type="text" inputmode="decimal" dir="ltr" value="${cur}">`;const i=b.querySelector('input');i.focus();i.select();
+  let done=0;const fin=ok=>{if(done)return;done=1;const tx=String(i.value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.').replace(',','.');let v=parseFloat(tx);b.innerHTML=old;if(!ok||!isFinite(v))return;
+    if(rk){const O=S.cols.filter(x=>x!==rk).reduce((a,x)=>a+(S.ratio[x]||1),0);v=Math.min(99,Math.max(1,v));v=O>0?v*O/(100-v):1}else if(pct)v/=100;
+    if(v>+r.max)r.max=v;if(v<+r.min)r.min=v;r.step='any';r.value=v;r.dispatchEvent(new Event('input',{bubbles:true}));if(!rk)r.dispatchEvent(new Event('change',{bubbles:true}))};
+  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin(1);i.blur()}else if(e.key==='Escape')fin(0)});i.addEventListener('blur',()=>fin(1));
+},true);
 document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.grp')){d.open?openG.add(d.dataset.g):openG.delete(d.dataset.g)}},true);
 document.addEventListener('click',ev=>{
   const t=ev.target.closest('button');if(!t)return;const d=t.dataset;
@@ -2589,7 +2610,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=22'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=23'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
@@ -2599,9 +2620,10 @@ function encodeView(st,code,cam){
   const same=(A,B)=>A&&B&&A.length===B.length&&A.every((p,i)=>Math.abs(p[0]-B[i][0])<.006&&Math.abs(p[1]-B[i][1])<.006);
   const rdp=(q,e)=>{if(q.length<4)return q;let k=0,dm=0;const [a,b]=[q[0],q[q.length-1]],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9;for(let i=1;i<q.length-1;i++){const d=Math.abs((b[0]-a[0])*(a[1]-q[i][1])-(a[0]-q[i][0])*(b[1]-a[1]))/L;if(d>dm){dm=d;k=i}}return dm>e?[...rdp(q.slice(0,k+1),e).slice(0,-1),...rdp(q.slice(k),e)]:[a,b]};
   const pp=st.P.fshape==='poly'&&st.P.poly?st.P.poly:null, named=pp&&(st.shp==='carpet'?'carpet':same(pp,CARPET)?'carpet':same(pp,PEANUT)?'peanut':same(pp,CLOUD2)?'cloud2':same(pp,S_POLY)?'S':''); /* a ready shape travels as its name, a drawn one with fewer points, so the link stays short */
+  const ty=st.cols.some(k=>['ya_','yr_','yt_','yh_'].some(q=>+st.P[q+TYK(k)]))?st.cols.map(k=>['ya_','yr_','yt_','yh_'].map(q=>n(+st.P[q+TYK(k)]||0)).join(':')).join(','):''; /* كل حجر بروحه, as a 13th part: yaw:random:vertical:horizontal per stone */
   const poly=!pp?'':named||(pp.length>40?rdp([...pp,pp[0]],.006).slice(0,-1):pp).map(([x,z])=>n(Math.round(x*100)/100)+','+n(Math.round(z*100)/100)).join(',');
   return ['1',code,st.fam,st.size,st.cols.join(','),st.cols.map(k=>n(st.ratio[k]||1)).join(','),st.ceil,st.arr?1:0,
-    [st.spotMode||'auto',st.spotN|0,n(st.spotD||.07),st.spotLay||'auto'].join(','),p.join(','),cam.map(n).join(','),poly].join('_');
+    [st.spotMode||'auto',st.spotN|0,n(st.spotD||.07),st.spotLay||'auto'].join(','),p.join(','),cam.map(n).join(','),poly].concat(ty?[ty]:[]).join('_');
 }
 /* the other way: a customer link back into a full design */
 function decodeView(str){
@@ -2612,6 +2634,7 @@ function decodeView(str){
   const PN={carpet:CARPET,peanut:PEANUT,S:S_POLY,cloud2:CLOUD2};if(h[11]==='carpet')P.poly=carpetPoly(P.cS,P.cW,P.cT,P.cB);else if(PN[h[11]])P.poly=PN[h[11]].map(q=>q.slice());else if(h[11]){const q=h[11].split(',').map(Number),pts=[];for(let i=0;i+1<q.length;i+=2)pts.push([q[i],q[i+1]]);if(pts.length>2)P.poly=pts}
   if(P.fshape==='poly'&&!P.poly)P.poly=S_POLY;
   const cols=h[4].split(','),rs=h[5].split(',').map(Number),sp=h[8].split(','),c=h[10].split(',').map(Number);
+  if(h[12]&&/^[-\d.:,]+$/.test(h[12]))h[12].split(',').forEach((q,i)=>{if(!cols[i])return;q.split(':').forEach((v,j)=>{if(j<4)P[['ya_','yr_','yt_','yh_'][j]+TYK(cols[i])]=+v||0})});
   return {code:h[1],design:{fam:h[2],size:h[3],cols,ratio:Object.fromEntries(cols.map((k,i)=>[k,rs[i]||1])),ceil:+h[6],arr:+h[7],spotMode:sp[0],spotN:+sp[1],spotD:+sp[2],spotLay:sp[3],idea:((IDEAS.find(x=>(h[1].split('-')[2]||'').replace(/[A-Z]$/,'')===x.code)||IDEAS.find(x=>x.p.layout===P.layout)||IDEAS[0]).k),shp:h[11]==='carpet'?'carpet':h[11]==='cloud2'?'cloud2':P.layout==='twin'?'m12':undefined,drawn:P.fshape==='poly'&&h[11]!=='carpet'&&h[11]!=='cloud2'?1:0,sq:0,mod:1,P,cam:c.length>=6?{p:c.slice(0,3),t:c.slice(3,6),fov:36}:undefined}};
 }
 async function openLink(){
