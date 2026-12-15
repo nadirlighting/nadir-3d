@@ -94,6 +94,8 @@ details.grp>summary small{color:var(--mut);font-weight:600;font-size:13px;margin
 .sl{margin:12px 0 4px}
 .sl label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15px;color:var(--mut);font-weight:600}
 .sl label b{color:var(--tx);font-size:17px;white-space:nowrap}
+.sl label b{cursor:pointer;border-bottom:1px dashed rgba(236,214,160,.55);padding:0 2px}
+.sl label b input{width:5.5em;font:inherit;padding:2px 6px;border-radius:6px;border:1px solid #ECD6A0;background:transparent;color:inherit;text-align:center}
 .sl input[type=range]{width:100%;height:40px;margin:2px 0 0;background:none;-webkit-appearance:none;appearance:none}
 .sl input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--gold2),#3a352d)}
 .sl input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#3a352d}
@@ -2264,6 +2266,17 @@ document.addEventListener('input',ev=>{
   if(t.dataset.ceil){S.ceil=+t.value;S.hSet=1;$('o_ceil').textContent=showV(S.ceil,'cm');liveSlide();return}
   if(t.dataset.ratio){S.ratio[t.dataset.ratio]=+t.value;const tot=S.cols.reduce((a,x)=>a+(S.ratio[x]||1),0);S.cols.forEach(k=>{const o=$('ro_'+k);if(o)o.textContent=Math.round((S.ratio[k]||1)*100/tot)+'٪'});liveSlide();return}
 });
+/* اكتب الرقم: tap the number of any slider and type the exact value you want (it may go past the slider's ends) */
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.sl label b');if(!b)return;if(b.querySelector('input')){ev.preventDefault();return}
+  const r=b.closest('.sl').querySelector('input[type=range]');if(!r||r.disabled)return;ev.preventDefault();ev.stopPropagation();
+  const u=r.dataset.u,rk=r.dataset.ratio,pct=u==='%';let cur=+r.value;if(pct)cur=Math.round(cur*100);
+  if(rk){const tot=S.cols.reduce((a,x)=>a+(S.ratio[x]||1),0);cur=Math.round((S.ratio[rk]||1)*100/tot)}
+  const old=b.innerHTML;b.innerHTML=`<input type="text" inputmode="decimal" dir="ltr" value="${cur}">`;const i=b.querySelector('input');i.focus();i.select();
+  let done=0;const fin=ok=>{if(done)return;done=1;const tx=String(i.value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.').replace(',','.');let v=parseFloat(tx);b.innerHTML=old;if(!ok||!isFinite(v))return;
+    if(rk){const O=S.cols.filter(x=>x!==rk).reduce((a,x)=>a+(S.ratio[x]||1),0);v=Math.min(99,Math.max(1,v));v=O>0?v*O/(100-v):1}else if(pct)v/=100;
+    if(v>+r.max)r.max=v;if(v<+r.min)r.min=v;r.step='any';r.value=v;r.dispatchEvent(new Event('input',{bubbles:true}));if(!rk)r.dispatchEvent(new Event('change',{bubbles:true}))};
+  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin(1);i.blur()}else if(e.key==='Escape')fin(0)});i.addEventListener('blur',()=>fin(1));
+},true);
 document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.grp')){d.open?openG.add(d.dataset.g):openG.delete(d.dataset.g)}},true);
 document.addEventListener('click',ev=>{
   const t=ev.target.closest('button');if(!t)return;const d=t.dataset;
