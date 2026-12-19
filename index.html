@@ -745,7 +745,7 @@ const LAYOUTS={
   scatter:{name:'عشوائي متداخل',group:'مجموعة',
     sliders:[['msp','أقل مسافة بين خيط وخيط',5,50,1,'cm'],['dens','كثافة الخيوط',0.2,1,0.05,''],['per','أحجار على كل خيط',1,20,1],['gap','الفراغ بين حجر وحجر على نفس الخيط',0,80,1,'cm']],
     build(){ // random points that never come closer than msp (dart throwing on a hash grid), seeded so it stays stable
-      const [a,b]=half(), m=Math.min(0.04,Math.min(a,b)*0.2), r=Math.max(0.03,P.msp), cs=r/Math.SQRT2, gx=new Map(), pts=[];
+      const [a,b]=half(), m=Math.min(0.04,Math.min(a,b)*0.2), r0=Math.max(0.03,P.msp), rCap=Math.sqrt(shapeArea()*Math.max(1,P.per|0)*P.dens/(4000*.75)), r=Math.max(r0,rCap), cs=r/Math.SQRT2, gx=new Map(), pts=[]; /* big pieces: about 4000 stones at most, by widening the spacing */
       let sd=(P.seed*7919+13)%2147483647||1;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
       const key=(x,z)=>Math.floor(x/cs)+','+Math.floor(z/cs), tries=Math.min(400000,Math.ceil(shapeArea()/(r*r)*40));
       const ne0=Math.max(3,Math.floor(perimeter(a-0.015,b-0.015)/r));along(a-0.015,b-0.015,ne0,0).forEach(p=>{const k=key(p.x,p.z);if(!gx.has(k)&&pts.every(q=>Math.hypot(q[0]-p.x,q[1]-p.z)>=r)){gx.set(k,[p.x,p.z]);pts.push([p.x,p.z])}}); /* the outline is drawn by wires first */
@@ -756,7 +756,7 @@ const LAYOUTS={
         if(ok){gx.set(key(x,z),[x,z]);pts.push([x,z]);}}
       const keep=pts.filter((_,i)=>i<NE||R()<=P.dens), stones=[], cols=[];
       keep.forEach(([x,z],j)=>{const c={s:0,x,z,stones:[]};cols.push(c);const yw=R()*Math.PI*2;stones.push(...hang(c,P.H,i=>yw+i*2.1));});
-      return {stones,cols,info:`${cols.length} خيط عشوائي، أقل مسافة ${cm(r)} سم`};
+      return {stones,cols,info:`${cols.length} خيط عشوائي، أقل مسافة ${cm(r)} سم`+(r>r0+1e-6?'. الثرية كبيرة، فكبّرت المسافة حتى ما يعلگ الموقع':'')};
     },
     overlay(map){return '';}
   },
@@ -766,14 +766,16 @@ const LAYOUTS={
       const [a,b]=half(), m=Math.min(0.05,Math.min(a,b)*0.2), stones=[],cols=[], R=P.rings|0;
       const bot=f=>P.H-Math.max(0,P.cone)*(1-f)-Math.max(0,-P.cone)*f; // f: 0 outer → 1 centre
       const maxK=Math.max(1,R-1);
+      /* big pieces: keep the 3D at about 4000 stones by widening the spacing on the rings, and say so */
+      let rsp2=P.ringSp,capped=false;{let tot=0;for(let k=0;k<R;k++){const ak=a-m-k*P.ringGap,bk=b-m-k*P.ringGap;if(ak<0.03||bk<0.03)break;tot+=perimeter(ak,bk)/P.ringSp}const per=Math.max(1,P.per|0);if(tot*per>4000){rsp2=P.ringSp*tot*per/4000;capped=true}}
       for(let k=0;k<R;k++){
         const ak=a-m-k*P.ringGap, bk=b-m-k*P.ringGap; if(ak<0.03||bk<0.03)break;
-        const n=Math.max(3,Math.round(perimeter(ak,bk)/P.ringSp)), pts=along(ak,bk,n,k%2?0.5/n:0);
+        const n=Math.max(3,Math.round(perimeter(ak,bk)/rsp2)), pts=along(ak,bk,n,k%2?0.5/n:0);
         pts.forEach((p,j)=>{const [jx,jz]=jitter(p.x,p.z,k*997+j);const c={s:k,x:jx,z:jz,stones:[]};cols.push(c);
           stones.push(...hang(c,bot(k/maxK*(R>1?1:0)),i=>P.orient==='flat'?-p.tan+((j+i)%2?0.5:-0.5):-p.tan));});
       }
       if(P.center){const c={s:R,x:0,z:0,stones:[]};cols.push(c);stones.push(...hang(c,bot(1),i=>i*1.3));}
-      return {stones,cols,info:`${cols.length} خيط على ${R} حلقة`};
+      return {stones,cols,info:`${cols.length} خيط على ${R} حلقة`+(capped?`. الثرية كبيرة، فكبّرت المسافة على الحلقة لـ ${Math.round(rsp2*100)} سم حتى ما يعلگ الموقع`:'')};
     },
     overlay(map){let h='';const [a,b]=half(),m=Math.min(0.05,Math.min(a,b)*0.2);for(let k=0;k<P.rings;k++){const ak=a-m-k*P.ringGap,bk=b-m-k*P.ringGap;if(ak<0.03||bk<0.03)break;const p=outlinePts(ak,bk).filter((_,i)=>i%6===0).map(([x,z])=>map(x,z).join(',')).join(' ');h+=`<polygon points="${p}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".45"/>`;}return h;}
   },
@@ -782,7 +784,7 @@ const LAYOUTS={
     // ordered ribbons that follow the outline: the shape is cut across its long side every 5 mm, each cut gives the inside span [lo,hi];
     // ribbons run along the long side at a fixed distance from the chosen edge (or share the span between both edges), wires every wsp along each ribbon
     build(){
-      const [a,b]=half(), lz=b>a, U=lz?b:a, V=lz?a:b, m=Math.min(.03,V*.15), du=.005, XZ=(u,v)=>lz?[v,u]:[u,v];
+      const [a,b]=half(), lz=b>a, U=lz?b:a, V=lz?a:b, m=Math.min(.03,V*.15), du=Math.max(.005,U/600), XZ=(u,v)=>lz?[v,u]:[u,v]; /* big pieces: coarser cuts, so a 20 m piece stays quick */
       let rsp=Math.max(.03,P.rsp), wsp=Math.max(.03,P.wsp);
       const per=Math.max(1,P.per|0);if(shapeArea()/(rsp*wsp)*per>4000){const k=Math.sqrt(shapeArea()/(rsp*wsp)*per/4000);rsp*=k;wsp*=k}
       const us=[],lo=[],hi=[],dv=Math.max(.002,V/300);
@@ -796,9 +798,17 @@ const LAYOUTS={
         for(let k=0;k<N;k++)lines.push(us.map((u,i)=>{if(!isFinite(lo[i]))return null;const f=N>1?k/(N-1):.5,w=hi[i]-lo[i];if(N>1&&w/(N-1)<rsp*.55&&k%2)return null;return lo[i]+w*f}))}
       else{const edge=md=>{const E=md==='hi'?hi:lo,sg=md==='hi'?-1:1,lines=[];
         const ep=[];for(let i=0;i<n;i+=2)if(isFinite(E[i]))ep.push([us[i],E[i]]); /* true distance to the edge, so every ribbon stays exactly k×rsp from it, even round the bends */
-        const dist=(u,v,r)=>{let d=1e9;for(const q of ep){if(Math.abs(q[0]-u)>r+.01)continue;const t=Math.hypot(q[0]-u,q[1]-v);if(t<d)d=t}return d};
+        /* distance to the edge from a distance map (exact squared distance transform on a grid as fine as the cuts), so a 20 m piece takes a moment, not minutes */
+        const g=du,NV=Math.ceil(2*V/g)+2,NU=n,BIG=1e20,D=new Float64Array(NU*NV).fill(BIG);
+        for(let i=0;i<NU;i++)if(isFinite(E[i])){const j=Math.round((E[i]+V)/g);if(j>=0&&j<NV)D[i*NV+j]=0}
+        {const M2=Math.max(NU,NV),f=new Float64Array(M2),d=new Float64Array(M2),vv=new Int32Array(M2),zz=new Float64Array(M2+1);
+          const e1=N=>{let k=0;vv[0]=0;zz[0]=-BIG;zz[1]=BIG;for(let q=1;q<N;q++){let s2=((f[q]+q*q)-(f[vv[k]]+vv[k]*vv[k]))/(2*q-2*vv[k]);while(s2<=zz[k]){k--;s2=((f[q]+q*q)-(f[vv[k]]+vv[k]*vv[k]))/(2*q-2*vv[k])}k++;vv[k]=q;zz[k]=s2;zz[k+1]=BIG}k=0;for(let q=0;q<N;q++){while(zz[k+1]<q)k++;d[q]=(q-vv[k])*(q-vv[k])+f[vv[k]]}};
+          for(let i=0;i<NU;i++){for(let j=0;j<NV;j++)f[j]=D[i*NV+j];e1(NV);for(let j=0;j<NV;j++)D[i*NV+j]=d[j]}
+          for(let j=0;j<NV;j++){for(let i=0;i<NU;i++)f[i]=D[i*NV+j];e1(NU);for(let i=0;i<NU;i++)D[i*NV+j]=d[i]}}
+        const dist=(u,v)=>{const i=Math.max(0,Math.min(NU-1,Math.round((u-us[0])/du))),y=Math.max(0,Math.min(NV-1.001,(v+V)/g)),j=Math.floor(y),t=y-j;return (Math.sqrt(D[i*NV+j])*(1-t)+Math.sqrt(D[i*NV+j+1])*t)*g};
+        let prev=null; /* each ribbon starts its search where the ribbon before it ended, so big pieces don't rescan from the edge every time */
         for(let k=0;k<400;k++){let any=false;const r=k*rsp;const pts=us.map((u,i)=>{if(!isFinite(E[i]))return null;if(!k){any=true;return E[i]}
-            const far=sg>0?hi[i]:lo[i],st=Math.max(.005,Math.min(.02,rsp/4));let p=E[i],q=null;for(let v=E[i]+sg*st*.5;sg>0?v<=far+1e-9:v>=far-1e-9;v+=sg*st){if(dist(u,v,r)>=r){q=v;break}p=v}if(q===null)return null;for(let t=0;t<22;t++){const mid=(p+q)/2;if(dist(u,mid,r)<r)p=mid;else q=mid}any=true;return (p+q)/2});if(!any)break;lines.push(pts)}return lines};
+            const far=sg>0?hi[i]:lo[i],st=Math.max(.005,Math.min(.02,rsp/4)),v0=prev&&prev[i]!=null?prev[i]:E[i];let p=v0,q=null;for(let v=v0+sg*st*.5;sg>0?v<=far+1e-9:v>=far-1e-9;v+=sg*st){if(dist(u,v,r)>=r){q=v;break}p=v}if(q===null)return null;for(let t=0;t<14;t++){const mid=(p+q)/2;if(dist(u,mid,r)<r)p=mid;else q=mid}any=true;return (p+q)/2});if(!any)break;lines.push(pts);prev=pts}return lines};
         if(mode==='auto'){const A=edge('hi'),B=edge('lo'),cnt=L=>L.reduce((s,l)=>s+l.filter(v=>v!==null).length,0);mode=cnt(A)>=cnt(B)?'hi':'lo';lines.push(...(mode==='hi'?A:B))}else lines.push(...edge(mode))}
       const stones=[],cols=[],strips=[];
       /* every ribbon is a copy of the first one: the wires of ribbon 0 are set every wsp along it, and ribbon k puts its wires at the same places moved k×rsp across,
@@ -1485,7 +1495,10 @@ function orient(f0,M){const o=P.orient;M.stones.forEach(t=>{const f=t.f||f0,r1=h
   if(f.kind==='bowl'){const k=f.w2?.2:.75;t.tx=(r1-.5)*k;t.tz=(r3-.5)*k}else if(f.kind==='leaf'||f.kind==='dish'){const k=f.kind==='dish'?.25:.1;t.tx=(r1-.5)*k;t.tz=(r3-.5)*k}else{t.tx=r1*6.28;t.tz=r3*6.28}
   if(f.kind==='wave'){t.tx=(r1-.5)*.4;t.tz=(o==='flat'?.15:o==='vertical'?1.2:.65)+(r3-.5)*.3}
   if(f.kind==='bowl'||f.kind==='leaf'||f.kind==='dish'){if(o==='vertical'){t.tz=Math.PI/2+(r3-.5)*.1;t.tx=(r1-.5)*.1}else if(o==='tilted'){t.tz=.6+(r3-.5)*.2}}})}
-function foot(f,t){ /* a stone seen from above as 3 circles along its length, plus its half height */
+function foot(f,t){ /* cached: big pieces call this millions of times while sorting crossings */
+  const ff=t.f||f;if(t._fp&&t._ff===ff&&t._fx===t.x&&t._fz===t.z&&t._fy===t.yaw&&t._ft===t.tx&&t._fz2===t.tz&&t._fo===P.orient)return t._fp;
+  const r=foot0(f,t);t._fp=r;t._ff=ff;t._fx=t.x;t._fz=t.z;t._fy=t.yaw;t._ft=t.tx;t._fz2=t.tz;t._fo=P.orient;return r}
+function foot0(f,t){ /* a stone seen from above as 3 circles along its length, plus its half height */
   f=t.f||f;const z=dimsOf(f,t);
   if(f.kind==='sphere')return {c:[[t.x,t.z,z.L/2]],h:z.L/2};
   if(f.kind==='leaf'&&P.orient!=='vertical'){const ux=Math.cos(t.yaw),uz=-Math.sin(t.yaw),tl=Math.max(Math.abs(Math.sin(t.tx)),Math.abs(Math.sin(t.tz)));
@@ -1516,9 +1529,11 @@ function resolve(f,M){
   /* 1) stagger whole wires up or down by a few cm so neighbours stop sharing a level;
      2) then fix what is left stone by stone: turn it, lift it, or slide its wire a little.
      Every move is kept only if it lowers the crossings around it, so the shape never gets worse. */
+  if(!M.stones.length)return 0;
   const st=M.stones,isRound=f.kind==='pebble'||f.kind==='rock'||f.kind==='sphere',fixed=!!f.fixed||P.layout==='lines'; /* skylight lines: wires never leave the aluminium */
   const base=st.map(t=>({d:t.d,yaw:t.yaw})),cbase=new Map(M.cols.map(c=>[c,[c.x,c.z]]));
   const MAXD=Math.max(.12,P.vol*.5),MAXS=.035;let moved=0;
+  const T0=performance.now(),late=()=>performance.now()-T0>(st.length>1500?2500:6000); /* never lock the page on huge pieces */
   let grid;const cell=.22,key=(i,j)=>i+','+j;
   const regrid=()=>{grid=new Map();st.forEach((t,i)=>{const k=key(Math.floor(t.x/cell),Math.floor(t.z/cell));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)})};
   const near=(x,z,fn)=>{const ci=Math.floor(x/cell),cj=Math.floor(z/cell);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const g=grid.get(key(ci+di,cj+dj));if(g)for(const j of g)fn(j)}};
@@ -1530,9 +1545,9 @@ function resolve(f,M){
   const h0=foot(f,st[0]).h,delta=isRound?h0*1.2:Math.max(.025,h0*2+.008);
   const pitch=(isRound?TV:TH)+P.gap,offs=[0,delta,-delta,delta*1.6,-delta*1.6,delta*.5,-delta*.5];
   if(P.per>1)offs.push(pitch/3,pitch*2/3,-pitch/3,-pitch*2/3,pitch/2,-pitch/2); /* strands: tuck each wire's stones between its neighbours' */
-  for(let pass=0;pass<3;pass++){
+  for(let pass=0;pass<3&&!late();pass++){
     let changed=0;
-    for(const c of M.cols){
+    for(const c of M.cols){if(late())break;
       const before=colClash(c);if(!before)continue;
       const d0=c.stones.map(t=>t.d);let best=before,bo=0;
       for(const o of offs){if(!o)continue;
@@ -1545,9 +1560,9 @@ function resolve(f,M){
   /* stage 2: stone by stone */
   const tryMove=(t,apply,undo)=>{const b=clash(t);if(!b)return true;apply();const a=clash(t);if(a<b){moved++;return true}undo();return false};
   const its=st.length>2000?10:28;
-  for(let it=0;it<its;it++){
+  for(let it=0;it<its&&!late();it++){
     regrid();let left=0,did=0;
-    for(const t of st){
+    for(const t of st){if(late())break;
       if(!clash(t))continue;left++;
       if(!isRound){const y0=t.yaw;let ok=false;for(const dy of [.45,-.45,.9,-.9,1.35,-1.35,1.57]){if(tryMove(t,()=>t.yaw=base[t.k].yaw+dy,()=>t.yaw=y0)){ok=true;break}}if(ok){did++;continue}}
       const d0=t.d;let ok=false;
@@ -1562,7 +1577,7 @@ function resolve(f,M){
   }
   /* stage 3: wires that pass through a stone: turn the stone, else slide the wire */
   refreshWires(M);regrid();
-  for(let it=0;it<6;it++){
+  for(let it=0;it<6&&!late();it++){
     let did=0;
     M.cols.forEach(c=>near(c.x,c.z,j=>{const s=st[j];if(!pierced(f,c,s))return;
       if(!isRound){const y0=s.yaw;for(const dy of [.45,-.45,.9,-.9,1.35,-1.35,1.57]){s.yaw=base[s.k].yaw+dy;if(!pierced(f,c,s)&&!clash(s)){did++;moved++;return}}s.yaw=y0}
@@ -2619,7 +2634,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=24'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=25'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
