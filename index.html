@@ -566,9 +566,10 @@ function outlinePts(a,b){
   return p;
 }
 function spiralLen(p){ /* length of one turn of the spiral (outer ring), so the wire spacing in cm can drive «أحجار بكل لفة» */
-  const keep=Object.assign({},P);Object.assign(P,BASEP,p);const [a,b]=half(),m=Math.min(0.06,Math.min(a,b)*0.3),A=a-m,B=b-m;
+  const keep=Object.assign({},P);Object.assign(P,BASEP,p);const [a,b]=half(),m=p.taper>=1?0:Math.min(0.06,Math.min(a,b)*0.3),A=a-m,B=b-m;
   const len=p.taper>0?Math.PI*(A+B):perimeter(A,B);Object.assign(P,keep);return Math.max(.05,len)}
-function sptFor(p,sp){return Math.max(4,Math.min(400,Math.round(spiralLen(p)/Math.max(.03,sp)/(p.taper>0?1:Math.max(1,p.strands|0)))))}
+function sptFor(p,sp){if(p.taper>=1)return Math.round(spiralLen(p)/Math.max(.03,sp)*1000)/1000; /* to the centre: exact spacing, like his plans */
+  return Math.max(4,Math.min(400,Math.round(spiralLen(p)/Math.max(.03,sp)/(p.taper>0?1:Math.max(1,p.strands|0)))))}
 function perimeter(a,b){const p=outlinePts(a,b);let s=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];s+=Math.hypot(q[0]-p[i][0],q[1]-p[i][1]);}return s;}
 function along(a,b,count,phase){ // equally spaced by arc length, with tangent angle
   const p=outlinePts(a,b), cum=[0];
@@ -708,20 +709,23 @@ const LAYOUTS={
     overlay(map){let h='';const rs=new Set(MM.cols.filter(c=>!c.fill).map(c=>c.s));rs.forEach(r=>{const cs=MM.cols.filter(c=>c.s===r&&!c.fill);const A=map(cs[0].x,cs[0].z),B=map(cs[cs.length-1].x,cs[cs.length-1].z);h+=`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#d24a3a" stroke-width="4" opacity=".6"/>`;});return h;}
   },
   spiral:{name:'حلزوني',group:'سلسلة',
-    sliders:[['strands','عدد السلاسل',1,4,1],['turns','عدد اللفات (الحلقات)',0.5,10,0.5],['ssp','المسافة بين خيط وخيط',5,60,1,'cm'],['ribbon','عرض الشريط (أحجار فوق بعض)',1,6,1],['rgap','المسافة العمودية داخل الشريط',4,50,1,'cm'],['top','أول حجر تحت السقف',5,500,5,'cm'],['rgp','المسافة بين حلقة وحلقة (بالسقف)',3,60,1,'cm'],['cw','عرض الشريط بالسقف (طلفات جنب بعض)',0,60,1,'cm']],
+    sliders:[['strands','عدد السلاسل',1,4,1],['turns','عدد اللفات (الحلقات)',0.5,10,0.5],['ssp','المسافة بين خيط وخيط',5,60,1,'cm'],['ribbon','عرض الشريط (أحجار فوق بعض)',1,6,1],['rgap','المسافة العمودية داخل الشريط',4,50,1,'cm'],['top','أول حجر تحت السقف',5,500,5,'cm'],['rgp','المسافة بين حلقة وحلقة (بالسقف)',3,60,1,'cm'],['cw','عرض الشريط بالسقف (طلفات جنب بعض)',0,60,1,'cm'],['xtra','أحجار زيادة تتوزع عشوائي فوگ الخيوط',0,400,1]],
     build(){
-      const [a,b]=half(), m=Math.min(0.06,Math.min(a,b)*0.3), A=a-m, B=b-m, spt=P.spt|0;
+      const [a,b]=half(), m=P.taper>=1?0:Math.min(0.06,Math.min(a,b)*0.3), A=a-m, B=b-m, spt=P.taper>=1?Math.max(4,+P.spt):P.spt|0;
       if(P.taper>0){ /* cone helix: wide at the top, narrowing down; same spacing between stones all the way, and the ribbon thins as it narrows */
         const rb=P.ribbon|0, top=Math.min(P.top,P.H*0.8), hr=(rb-1)/2*P.rgap, TH0=P.turns*2*Math.PI, R=(A+B)/2, sp=2*Math.PI*R/Math.max(4,spt), span=P.H-top-2*hr, stones=[], cols=[];
-        for(let s=0;s<P.strands;s++){const ph=2*Math.PI*s/P.strands;let th=0,i=0;
-          while(th<=TH0+1e-9){const u=th/TH0, f=1-P.taper*u, ang=th+ph, x=A*f*Math.cos(ang), z=B*f*Math.sin(ang), d0=top+hr+u*span, n=rb<=1?1:Math.max(2,Math.round(rb*(0.4+0.6*f))); /* a ribbon of 1 = one stone per wire */
+        for(let s=0;s<P.strands;s++){const ph=2*Math.PI*s/P.strands;let th=0,i=0,last=0;
+          while(th<=TH0+1e-9){const u=th/TH0, f=1-P.taper*u, ang=th+ph, x=A*f*Math.cos(ang), z=B*f*Math.sin(ang), d0=top+hr+u*span, n=rb<=1||P.taper>=1?Math.max(1,rb):Math.max(2,Math.round(rb*(0.4+0.6*f))); /* a ribbon of 1 = one stone per wire */
             const tan=Math.atan2(B*Math.cos(ang),-A*Math.sin(ang)), cw=Math.max(0,P.cw||0), nr=cw>0?Math.max(2,Math.floor(cw/sp+1e-6)+1):1, rs=nr>1?cw/(nr-1):0;
             for(let j=0;j<nr;j++){ /* cw: a band of ceiling points side by side across the spiral, each wire a little higher or lower */
-              const off=nr>1?(j-(nr-1)/2+(i%2?.5:0))*rs:0, rr=Math.max(.02,R*f+off)/R, xx=A*rr*Math.cos(ang), zz=B*rr*Math.sin(ang);
+              const off=nr>1?(j-(nr-1)/2+(i%2?.5:0))*rs:0, rr=Math.max(P.taper>=1&&nr<2?0:.02,R*f+off)/R, xx=A*rr*Math.cos(ang), zz=B*rr*Math.sin(ang);
               if(nr>1&&!inside(xx,zz,0))continue;
               const dj=nr>1?(hash01(i*31+j*7+s*101,P.seed+5)-.5)*P.rgap*.5:0, c={s,x:xx,z:zz,stones:[]};cols.push(c);
               for(let w=0;w<n;w++){const st={x:xx,z:zz,d:d0+dj+(w-(n-1)/2)*P.rgap,i,w,sn:s,yaw:-tan,tilt:-Math.atan2(span,TH0*R*(1-P.taper/2)),ord:i*10+w+j*.1};if(P.orient==='vertical')st.d-=L/2;stones.push(st);c.stones.push(st)}}
-            th+=sp/Math.max(0.05,R*f);i++;}}
+            if(P.taper>=1){ /* to the centre (his plan): next point exactly sp further along the spiral, last point on the centre */
+              let go=sp;const g=R/TH0;while(go>0&&th<TH0){const r=Math.max(0,R-g*th),dth=Math.min(.01,TH0-th),ds=Math.hypot(r,g)*dth;if(ds>=go){th+=dth*go/ds;go=0}else{go-=ds;th+=dth}}
+              if(th>=TH0-1e-9&&!last){th=TH0;last=1}else if(th>=TH0-1e-9)break;}
+            else th+=sp/Math.max(0.05,R*f);i++;}}
         return {stones,cols,info:`${(+P.turns).toLocaleString('ar-IQ')} حلقة، كل حلقة تنزل ${Math.round(span/Math.max(.5,P.turns)*100)} سم، وبين حلقة وحلقة بالسقف حوالي ${Math.round(R*P.taper/Math.max(.5,P.turns)*100)} سم`+(P.cw>0?`، وعرض الشريط ${Math.round(P.cw*100)} سم`:'')};
       }
       const N=Math.max(2,Math.round(P.turns*spt));
@@ -738,7 +742,7 @@ const LAYOUTS={
         }}
       return {stones,cols:[...cols.values()],info:`كل لفة تنزل ${Math.round(spt*dz*100)} سم بميلان ${Math.round(slope*180/Math.PI)}°`,pitch:spt*dz,slope};
     },
-    overlay(map){const [a,b]=half(),m=Math.min(0.06,Math.min(a,b)*0.3);
+    overlay(map){const [a,b]=half(),m=P.taper>=1?0:Math.min(0.06,Math.min(a,b)*0.3);
       if(P.taper>0){let h='';const A=a-m,B=b-m,TH0=P.turns*2*Math.PI;for(let s2=0;s2<P.strands;s2++){const pts=[];for(let k=0;k<=400;k++){const u=k/400,th=u*TH0,f=1-P.taper*u,ang=th+2*Math.PI*s2/P.strands;pts.push(map(A*f*Math.cos(ang),B*f*Math.sin(ang)).join(','))}h+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".55"/>`}return h}
       const p=outlinePts(a-m,b-m).filter((_,i)=>i%4===0).map(([x,z])=>map(x,z).join(',')).join(' ');return `<polygon points="${p}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`;}
   },
@@ -1046,6 +1050,14 @@ function applyProfile(cols){ // raise whole wires; the lowest wire stays at H
 }
 function build(){
   const LY=LAYOUTS[P.layout], R=LY.build();let cols=R.cols.filter(c=>c.stones.length);
+  if(P.xtra>0&&cols.length){ /* أحجار زيادة: N more stones spread at random over the wires, each one stacked above the top stone of its wire at the wire's own spacing */
+    const nx=Math.round(P.xtra),cap=Math.max(2,Math.ceil(2*nx/cols.length)),add=cols.map(()=>0);let sd=((P.seed|0)*7919+977)%2147483647||1;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+    for(let k=0,g=0;k<nx&&g<nx*50;g++){const i=Math.floor(rnd()*cols.length);if(add[i]<cap){add[i]++;k++}}
+    cols.forEach((c,i)=>{if(!add[i])return;const ds=c.stones.map(t=>t.d).sort((a,b)=>a-b),t0=c.stones.reduce((a,b)=>b.d<a.d?b:a);
+      let step=P.layout==='spiral'?P.rgap:(L+P.gap);for(let q=1;q<ds.length;q++)if(ds[q]-ds[q-1]>.01){step=ds[q]-ds[q-1];break}
+      for(let j=1;j<=add[i];j++){const st=Object.assign({},t0,{d:t0.d-step*j,ord:(t0.ord||0)-j*.01,xt:1});c.stones.push(st);R.stones.push(st)}
+      const lo=Math.min(...c.stones.map(t=>t.d));if(lo<.05)c.stones.forEach(t=>t.d+=.05-lo)}); /* never above the ceiling: the wire slides down instead */
+    R.info=(R.info||'')+`، وفوگها ${nx} حجر زيادة موزعة عشوائي (لحد ${cap} بالخيط)`}
   if(P.fade>0&&P.fdir==='down'&&cols.length>4){ /* الذيل يخف: stones drop away toward the bottom of the piece, but every wire stays on the ceiling (at least one stone), so the ceiling points keep their order */
     const ds=cols.map(c=>Math.max(...c.stones.map(t=>t.d))),lo=Math.min(...ds),hi=Math.max(...ds);
     cols.forEach((c,ci)=>{const u=hi>lo?(ds[ci]-lo)/(hi-lo):0,e=Math.min(1,Math.max(0,(u-.5)/.5)),keep=1-P.fade*e*e*(3-2*e);if(keep>=1)return;
@@ -1067,10 +1079,10 @@ function build(){
     const f0=sq.indexOf(0);if(f0>0)sq.push(...sq.splice(0,f0));
     const byc=new Map();stones.forEach(st=>{const k=st.x.toFixed(4)+','+st.z.toFixed(4);if(!byc.has(k))byc.set(k,[]);byc.get(k).push(st);});
     let wi=0;byc.forEach(arr=>{const sh=(P.seqShift|0)*wi++;arr.sort((p,q)=>P.seqDir==='bottom'?q.d-p.d:p.d-q.d).forEach((st,i)=>st.t=sq[(i+sh)%sq.length])});counts.fill(0);stones.forEach(st=>counts[st.t]++);}
-  else if(/^bot\d$/.test(P.cmode)&&TYPES.length>1){ /* آخر حجر ثابت: the lowest stone of every wire is the stone he picked; the stones above it share the other stones by his ratios, scattered at random */
-    const bt=Math.min(TYPES.length-1,(+P.cmode.slice(3)||1)-1),oth=TYPES.map((t,j)=>j).filter(j=>j!==bt);
+  else if(/^bot\d+$/.test(P.cmode)&&TYPES.length>1){ /* آخر حجر ثابت: the lowest stone of every wire is the stone he picked; the stones above it share the other stones by his ratios, scattered at random */
+    const bts=[...new Set(P.cmode.slice(3).split('').map(v=>Math.min(TYPES.length-1,Math.max(0,(+v||1)-1))))],bt=bts[0];let oth=TYPES.map((t,j)=>j).filter(j=>!bts.includes(j));if(!oth.length)oth=bts; /* bot12: the lowest stone takes stone 1 and stone 2 in turn, wire after wire */
     const byc=new Map();stones.forEach(st=>{const k=st.x.toFixed(4)+','+st.z.toFixed(4);if(!byc.has(k))byc.set(k,[]);byc.get(k).push(st);});
-    const up=[];byc.forEach(arr=>{arr.sort((p,q)=>q.d-p.d);arr[0].t=bt;up.push(...arr.slice(1))});
+    const up=[];let wi=0;byc.forEach(arr=>{arr.sort((p,q)=>q.d-p.d);arr[0].t=bts[wi++%bts.length];up.push(...arr.slice(1))});
     const tw=oth.reduce((a,j)=>a+TYPES[j].base,0),n=up.length,cn=oth.map(j=>Math.floor(n*TYPES[j].base/tw));let rem=n-cn.reduce((a,b)=>a+b,0);
     oth.map((j,i)=>[n*TYPES[j].base/tw-cn[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(rem>0){cn[i]++;rem--}});
     const sh=up.map((st,i)=>[st,hash01(Math.round((st.x*1000+3)*41+(st.z*1000+7)*23+st.d*977),(P.seed|0)+311)]).sort((a,b)=>a[1]-b[1]);
@@ -1195,7 +1207,14 @@ const FAMS=[
   sizes:[{k:'L',n:'5.8 × 4.6',L:.058,W:.046,T:.035}],
   cols:[{k:'wh',n:'أبيض',c:'#f7f6f2',a:'#f7f6f2',ad:.5,frost:1},{k:'wl',n:'أبيض حليبي لامع',gloss:'#f3f2ee'}],
   d:{wsp:.07,rsp:.07,msp:.07,ringSp:.07,ringGap:.07,gap:.025},
-  note:'نفس قياس الحصاة: أطول بُعد 5.8 سم، فالمسافة بين خيط وخيط 7 سم. تگدر تخلطها ويا الحصاة الشفافة.'}
+  note:'نفس قياس الحصاة: أطول بُعد 5.8 سم، فالمسافة بين خيط وخيط 7 سم. تگدر تخلطها ويا الحصاة الشفافة.'},
+ {k:'ML',code:'NL-ML',name:'Glass leaf',ar:'ورقة شجر',kind:'dish',geo:'mleaf',shape:'oval',photo:'img/ml-tea.jpg',
+  line:'زجاج منفوخ بفقاعات، ورقة بأصابع وعنق · 18 × 15 سم',per:1,
+  sizes:[{k:'L',n:'18 × 15',L:.15,W:.15,T:.03}],
+  cols:[{k:'mt',n:'شاي بفقاعات',c:'#f6f8f8',a:'#efe6d6',ad:2,grad:'#e9b45c',rim:'#9a6a3a',photo:'img/ml-tea.jpg'},
+        {k:'mc',n:'شفاف بفقاعات',c:'#f5f8f9',a:'#e6eef0',ad:2.5,thin:1,photo:'img/ml-clear.jpg'}],
+  d:{wsp:.2,rsp:.2,msp:.19,ringSp:.2,ringGap:.19,gap:.06},
+  note:'الكود 45001 شفاف و45002 شاي. كل ورقة على خيط واحد. القياس من الكتالوج (18 × 15 مع العنق)، والشكل تقريبي من الصورة.'}
 ];
 const FAM=k=>FAMS.find(f=>f.k===k);
 /* items from several stone families in one chandelier: a key is 'ck' (the main family) or 'FK:ck' (another family) */
@@ -1211,7 +1230,7 @@ function normSel(st){ /* the biggest stone sets the spacing; its items keep shor
   st.ratio={};full.forEach((k,i)=>st.ratio[st.cols[i]]=r[k]);return ch}
 const BASEP={arN:5,arW:.8,arV:.5,twX:5,twW:1.2,twZ:.55,twT:2.5,cring:4,cS:1,cW:1,cT:1,cB:1,flowE:'auto',beadMode:'top',prof2:'flat',amp2:0,cnt1:0,cnt2:0,cnt3:0,seqN:0,seqP:'',seqDir:'top',seqShift:0,skL:0,skW:0,skOX:0,sides:'one',lnA:'',lnB:'',lnM:.05,lnE:0,rot:0,mir:0,minT:0,beadD:.012,layout:'grid',fshape:'circle',D:1.2,FL:2,FW:.8,lw:1,H:1.2,orient:'flat',rows:3,wires:10,wsp:.11,rsp:.11,per:1,gap:.05,stag:0,wave:0,fill:1,hex:1,hexC:0,
   strands:1,turns:1.75,spt:30,ribbon:2,rgap:.1,top:.3,rings:3,ringGap:.1,ringSp:.1,cone:0,center:0,
-  prof:'flat',amp:0,waves:2,rnd:0,seed:1,wamp:.2,taper:0,cw:0,yawMode:'auto',yawA:0,yawR:0,rtw:.5,cr:0,sw:.4,lobes:8,lobeD:.3,bw:.4,xang:50,fade:0,fdir:'end',sdir:'start',vol:0,vshape:'uniform',jit:0,drip:0,dripP:.15,cmode:'mix',cblend:.3,msp:.1,dens:.9,upj:0,beads:0};
+  prof:'flat',amp:0,waves:2,rnd:0,seed:1,wamp:.2,taper:0,cw:0,xtra:0,yawMode:'auto',yawA:0,yawR:0,rtw:.5,cr:0,sw:.4,lobes:8,lobeD:.3,bw:.4,xang:50,fade:0,fdir:'end',sdir:'start',vol:0,vshape:'uniform',jit:0,drip:0,dripP:.15,cmode:'mix',cblend:.3,msp:.1,dens:.9,upj:0,beads:0};
 const CLOUD2=[[-1.0,-0.0],[-0.997,-0.096],[-0.99,-0.191],[-0.977,-0.283],[-0.96,-0.369],[-0.939,-0.449],[-0.913,-0.521],[-0.884,-0.583],[-0.852,-0.636],[-0.817,-0.677],[-0.781,-0.706],[-0.744,-0.722],[-0.705,-0.726],[-0.667,-0.717],[-0.63,-0.695],[-0.595,-0.661],[-0.561,-0.616],[-0.525,-0.58],[-0.488,-0.557],[-0.45,-0.548],[-0.412,-0.554],[-0.375,-0.575],[-0.339,-0.609],[-0.306,-0.656],[-0.276,-0.716],[-0.247,-0.779],[-0.216,-0.836],[-0.184,-0.886],[-0.149,-0.926],[-0.113,-0.958],[-0.076,-0.982],[-0.038,-0.996],[-0.0,-1.0],[0.038,-0.996],[0.076,-0.982],[0.113,-0.958],[0.149,-0.926],[0.184,-0.886],[0.216,-0.836],[0.247,-0.779],[0.276,-0.716],[0.306,-0.656],[0.339,-0.609],[0.375,-0.575],[0.412,-0.554],[0.45,-0.548],[0.488,-0.557],[0.525,-0.58],[0.561,-0.616],[0.595,-0.661],[0.63,-0.695],[0.667,-0.717],[0.705,-0.726],[0.744,-0.722],[0.781,-0.706],[0.817,-0.677],[0.852,-0.636],[0.884,-0.583],[0.913,-0.521],[0.939,-0.449],[0.96,-0.369],[0.977,-0.283],[0.99,-0.191],[0.997,-0.096],[1.0,-0.0],[0.997,0.096],[0.99,0.191],[0.977,0.283],[0.96,0.369],[0.939,0.449],[0.913,0.521],[0.884,0.583],[0.852,0.636],[0.817,0.677],[0.781,0.706],[0.744,0.722],[0.705,0.726],[0.667,0.717],[0.63,0.695],[0.595,0.661],[0.561,0.616],[0.525,0.58],[0.488,0.557],[0.45,0.548],[0.412,0.554],[0.375,0.575],[0.339,0.609],[0.306,0.656],[0.276,0.716],[0.247,0.779],[0.216,0.836],[0.184,0.886],[0.149,0.926],[0.113,0.958],[0.076,0.982],[0.038,0.996],[0.0,1.0],[-0.038,0.996],[-0.076,0.982],[-0.113,0.958],[-0.149,0.926],[-0.184,0.886],[-0.216,0.836],[-0.247,0.779],[-0.276,0.716],[-0.306,0.656],[-0.339,0.609],[-0.375,0.575],[-0.412,0.554],[-0.45,0.548],[-0.488,0.557],[-0.525,0.58],[-0.561,0.616],[-0.595,0.661],[-0.63,0.695],[-0.667,0.717],[-0.705,0.726],[-0.744,0.722],[-0.781,0.706],[-0.817,0.677],[-0.852,0.636],[-0.884,0.583],[-0.913,0.521],[-0.939,0.449],[-0.96,0.369],[-0.977,0.283],[-0.99,0.191],[-0.997,0.096]]; /* Ghaith's plan Dec 12: two round ends (r 26.5 cm) and a bigger middle (r 36.5 cm) joined by soft waists, 185 × 73 cm */
 const IDEAS=[
  /* from the Nadir catalogue (Bowls compositions), sizes and drops as printed there */
@@ -1683,12 +1702,31 @@ function dishGeo(sz,col){ /* the free-form wave dish: a shallow tray with a wavy
     return [x,y,z]};
   return geoCache[key]=gridGeo(26,96,fn);
 }
+function mleafGeo(sz,col){ /* the blown glass leaf (NL-ML): seven rounded fingers round a shallow cup, a curved stem out of one side; tea fades from the stem to clear tips */
+  const key='ml'+sz.L+col.k;if(geoCache[key])return geoCache[key];
+  const L=sz.L,W=sz.W,T=sz.T,c0=new THREE.Color(col.c||'#fff'),c1=new THREE.Color(col.grad||col.c||'#fff'),c2=new THREE.Color(col.rim||col.grad||col.c||'#fff');
+  const lc=[.75,1.45,2.05,2.6,3.15,3.72,4.3,4.95,5.6],la=[.35,.55,.85,1,1,.95,.8,.55,.35];
+  const R=th=>{let m=0;for(let i=0;i<lc.length;i++){let d=Math.abs(th-lc[i]);d=Math.min(d,6.2832-d);m=Math.max(m,la[i]*Math.exp(-Math.pow(d/.14,2)))}
+    let ds=Math.min(th,6.2832-th);return (.74+.26*m+.03*Math.sin(9*th+.4))*(1-.12*Math.exp(-Math.pow(ds/.3,2)))};
+  const tint=(x,z,u)=>{const d=Math.hypot(x-L*.18,z),m=col.grad?.85*(1-THREE.MathUtils.smoothstep(d,L*.1,L*.45)):0;let c=c0.clone().lerp(c1,m);if(col.rim&&u>.9)c.lerp(c2,THREE.MathUtils.smoothstep(u,.9,1)*.55);return c};
+  const bp=(u,v)=>{const th=(v+1)*Math.PI,r=u*R(th),x=r*Math.cos(th)*L/2,z=r*Math.sin(th)*W/2;
+    const y=T*(.75*u*u+.22*u*u*u*Math.sin(5*th+1.1)+.35*THREE.MathUtils.smoothstep(u,.85,1))-T*.45;return [x,y,z]};
+  const blade=gridGeo(30,180,bp,(u,v)=>{const q=bp(u,v);return tint(q[0],q[2],u)});
+  const sp=(u,v)=>{const a=(v+1)*Math.PI,rad=.0055*(1-.35*u),cx=L*(.08+.62*u),cy=T*(-.2+1.1*u*u),cz=-.012*Math.sin(u*2.2);
+    return [cx,cy+rad*Math.cos(a),cz+rad*Math.sin(a)]};
+  const stem=gridGeo(16,16,sp,()=>tint(L*.18,0,0));
+  const g=new THREE.BufferGeometry(),A=blade.attributes,B=stem.attributes,n=A.position.count;
+  const cat=k=>new THREE.Float32BufferAttribute([...A[k].array,...B[k].array],3);
+  g.setAttribute('position',cat('position'));g.setAttribute('normal',cat('normal'));g.setAttribute('color',cat('color'));
+  g.setIndex([...blade.index.array,...stem.index.array.map(i=>i+n)]);g.translate(-L*.05,0,0);
+  return geoCache[key]=g;
+}
 const sphereGeo=d=>geoCache['sp'+d]||(geoCache['sp'+d]=new THREE.SphereGeometry(d/2,48,32));
 function solidMat(col){ /* mirror metal, glossy black, or glass, per colour */
   const key='s'+col.k+(col.metal||col.gloss||col.c||'');if(matCache[key])return matCache[key];
   if(col.metal)return matCache[key]=new THREE.MeshPhysicalMaterial({color:col.metal,metalness:1,roughness:.05,envMapIntensity:1.8,side:THREE.DoubleSide});
   if(col.gloss)return matCache[key]=new THREE.MeshPhysicalMaterial({color:col.gloss,metalness:0,roughness:.06,clearcoat:1,clearcoatRoughness:.02,envMapIntensity:1.4,side:THREE.DoubleSide});
-  return matCache[key]=new THREE.MeshPhysicalMaterial({color:col.streak?'#ffffff':col.c,vertexColors:!!col.streak,transmission:col.frost?.75:.96,thickness:col.thin?.004:.006,ior:1.5,iridescence:col.frost?0:.25,iridescenceIOR:1.3,
+  return matCache[key]=new THREE.MeshPhysicalMaterial({color:col.streak||col.grad?'#ffffff':col.c,vertexColors:!!(col.streak||col.grad),transmission:col.frost?.75:.96,thickness:col.thin?.004:.006,ior:1.5,iridescence:col.frost?0:.25,iridescenceIOR:1.3,
     roughness:col.frost?.45:.02,attenuationColor:col.a,attenuationDistance:col.ad*2,emissive:col.frost?'#000':col.a,emissiveIntensity:.08,dispersion:col.frost?0:.25,specularIntensity:1,clearcoat:col.frost?0:.6,clearcoatRoughness:.02,envMapIntensity:2.3,side:THREE.DoubleSide});
 }
 const tipMat=new THREE.MeshPhysicalMaterial({color:'#d9a93a',metalness:1,roughness:.12,envMapIntensity:1.8,side:THREE.DoubleSide});
@@ -1776,7 +1814,7 @@ function buildGroup(st,M){
     else if(f.kind==='rock')meshes=[new THREE.InstancedMesh(rockGeo(Msz,+vi),glassMat(col,1),ids.length)];
     else if(f.kind==='sphere'){const z=f.sizes.find(x=>x.k===vi&&x.L)||Msz;meshes=[new THREE.InstancedMesh(sphereGeo(z.L),solidMat(col),ids.length)]}
     else if(f.kind==='wave')meshes=[new THREE.InstancedMesh(waveGeo(Msz,col),solidMat(col),ids.length)];
-    else if(f.kind==='dish')meshes=[new THREE.InstancedMesh(dishGeo(Msz,col),solidMat(col),ids.length)];
+    else if(f.kind==='dish')meshes=[new THREE.InstancedMesh(f.geo==='mleaf'?mleafGeo(Msz,col):dishGeo(Msz,col),solidMat(col),ids.length)];
     else{meshes=[new THREE.InstancedMesh(handGeo(Msz,col,col.tip?'body':''),solidMat(col),ids.length)];
       if(col.tip)meshes.push(new THREE.InstancedMesh(handGeo(Msz,col,'tip'),tipMat,ids.length))}
     meshes.forEach(m=>{m.frustumCulled=false;grp.add(m)});
@@ -2092,7 +2130,7 @@ async function renderThumbs(){
       if(f.kind==='pebble')m=new THREE.Mesh(pebbleGeo(sz,0),glassMat(col));
       else if(f.kind==='sphere')m=new THREE.Mesh(sphereGeo(.15),solidMat(col));
       else if(f.kind==='wave')m=new THREE.Mesh(waveGeo(sz,col),solidMat(col));
-      else if(f.kind==='dish')m=new THREE.Mesh(dishGeo(sz,col),solidMat(col));
+      else if(f.kind==='dish')m=new THREE.Mesh(f.geo==='mleaf'?mleafGeo(sz,col):dishGeo(sz,col),solidMat(col));
       else{m=new THREE.Group();m.add(new THREE.Mesh(handGeo(sz,col,col.tip?'body':''),solidMat(col)));if(col.tip)m.add(new THREE.Mesh(handGeo(sz,col,'tip'),tipMat))}
       if(f.kind==='leaf')m.rotation.set(1.1,0,.5);else if(f.kind==='dish')m.rotation.set(.9,.3,.2);else if(f.kind==='wave')m.rotation.set(.3,.2,.5);else m.rotation.set(.5,.8,.2);
       ts.add(m);
@@ -2118,7 +2156,7 @@ const SDIR={start:'البداية أعلى',end:'النهاية أعلى'};
 const FDIR={down:'الذيل تحت يخف',end:'نهاية الطول',start:'بداية الطول',both:'الطرفين',edge:'الأطراف',center:'الوسط'};
 const openG=new Set(['layout']);
 function slider(k,def){
-  let [lab,mn,mx,stp,u]=def;const p=k==='rgp'?Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/1000:k==='ssp'?Math.round(spiralLen(S.P)/Math.max(4,S.P.spt|0)/(S.P.taper>0?1:Math.max(1,S.P.strands|0))*1000)/1000:k==='skE'?(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)/2+(S.P.skOX||0)):S.P[k];if(k==='skE')mx=Math.max(0,Math.round(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)*100));if(k==='gap')lab+=' (يشتغل إذا أكثر من حجر على الخيط)';
+  let [lab,mn,mx,stp,u]=def;const p=k==='rgp'?Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/1000:k==='ssp'?Math.round(spiralLen(S.P)/Math.max(4,S.P.taper>=1?+S.P.spt:S.P.spt|0)/(S.P.taper>0?1:Math.max(1,S.P.strands|0))*1000)/1000:k==='skE'?(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)/2+(S.P.skOX||0)):S.P[k];if(k==='skE')mx=Math.max(0,Math.round(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)*100));if(k==='gap')lab+=' (يشتغل إذا أكثر من حجر على الخيط)';
   if(u==='bool')return `<div class="tg"><span>${lab}</span><button data-tg="${k}" class="${p?'on':''}">${p?'نعم':'لا'}</button></div>`;
   if(u==='txt')return `<div class="sl"><label for="s_${k}">${lab}</label><input type="text" inputmode="decimal" id="s_${k}" data-pt="${k}" value="${String(p==null?'':p).replace(/~/g,' ')}" placeholder="مثلاً: 90 220" dir="ltr" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #8886;background:transparent;color:inherit"></div>`;
   const val=u==='cm'?Math.round(p*100*10)/10:p;
@@ -2148,7 +2186,7 @@ function renderGroups(){
   const seqL=p.cmode==='seq'?String(p.seqP||'').split('~').map(Number).filter(v=>v>=1&&v<=S.cols.length):[];
   const seqNm=()=>{const k=S.cols[seqL[0]-1]||'',[fk,ck]=k.includes(':')?k.split(':'):[S.fam,k],ff=FAM(fk)||f;return `${ff.ar||''} ${((ff.cols||[]).find(c=>c.k===ck)||{n:''}).n}`.trim()||'التكرار'};
   const spOn=p.layout==='spiral'&&p.taper>0;
-  const spHead=p.layout==='spiral'?`<div class="sub">شكل الحلزون</div><div class="opts"><button class="o ${spOn?'on':''}" data-set="spMode" data-v="cone">حلقات تنزل وتصغر لجوه</button><button class="o ${spOn?'':'on'}" data-set="spMode" data-v="col">عمود (اللفات على نفس الدائرة)</button></div>`:'';
+  const spHead=p.layout==='spiral'?`<div class="sub">شكل الحلزون</div><div class="opts"><button class="o ${spOn&&p.taper<1?'on':''}" data-set="spMode" data-v="cone">حلقات تنزل وتصغر لجوه</button><button class="o ${p.taper>=1?'on':''}" data-set="spMode" data-v="ctr">من الحافة لحد المركز (مثل المخطط)</button><button class="o ${spOn?'':'on'}" data-set="spMode" data-v="col">عمود (اللفات على نفس الدائرة)</button></div>`:'';
   const flHead=p.layout==='flow'?'<div class="sub">الشرائط تمشي ويه</div>'+chips('flowE',{auto:'تلقائي (الحافة الأكثر تموّج)',hi:'الحافة الأولى',lo:'الحافة الثانية',both:'الحافتين سوة'}):'';
   const laySl=flHead+spHead+lay.sliders.filter(s=>!(p.layout==='spiral'&&!spOn&&(s[0]==='rgp'||s[0]==='cw'))).map(s=>{const [k,lab,mn,mx,stp,u]=s;
     if(k==='per'&&S.cols.length>1&&[p.cnt1,p.cnt2,p.cnt3].slice(0,S.cols.length).some(v=>v>0))return `<p class="info">أحجار كل خيط = ${fmt([p.cnt1,p.cnt2,p.cnt3].slice(0,S.cols.length).reduce((a,b)=>a+(b|0),0))}، تنحسب من «عدد كل نوع على كل خيط» بتوزيع الألوان.</p>`;
@@ -2165,7 +2203,7 @@ function renderGroups(){
     group('wire','الحجر على الخيط واللولو','',`${f.kind==='bowl'||f.kind==='leaf'||f.kind==='wave'||f.kind==='dish'?`<div class="sub">وضع الحجر</div>${chips('orient',{flat:'أفقي',vertical:'عمودي',tilted:'مايل'})}`:''}${f.kind!=='sphere'&&f.kind!=='pebble'&&f.kind!=='rock'?`<div class="sub">فرة الحجر (اتجاهه من فوق)</div>${chips('yawMode',YAWM)}${p.yawMode!=='rand'?slider('yawA',SL.yawA):''}${slider('yawR',SL.yawR)}${S.cols.map(k=>{const s=TYK(k);['ya_','yr_','yt_','yh_'].forEach(q=>{if(S.P[q+s]===undefined)S.P[q+s]=0});return `<div class="sub">${itemName(k)} بروحه</div>${slider('ya_'+s,['فرة هذا الحجر (يلف من فوق)',-180,180,1,'°'])}${slider('yr_'+s,['عشوائية فرته',0,180,1,'°'])}${slider('yt_'+s,['فرته العمودية (يميل لحد ما ينقلب)',-180,180,1,'°'])}${slider('yh_'+s,['فرته الأفقية (ينام على جنبه وبطنه بنفس الاتجاه)',-180,180,1,'°'])}`}).join('')}<p class="info">${f.w2?'القطع اللي على نفس الخيطين تلف سوا، والخيطين يلفون وياها.':'تحكم بالفرة يدوياً بالزاوية، أو اختار وحدة من الاختيارات.'}</p>`:''}${M&&M.beadSeq?'<p class="info">اللولو ماشي حسب الترتيب اللي كتبته (0 = لولو).</p>':`${slider('beads',SL.beads)}${p.beads>0?'<div class="sub">مكان اللولو</div>'+chips('beadMode',{top:'فوق الحجر (بين السقف وأول حجر)',along:'على طول الخيط (بين الأحجار)'}):''}`}${p.beads>0||(M&&M.beadSeq)?slider('beadD',SL.beadD):''}${S.cols.length>1&&p.cmode==='seq'?'':`<div class="sub">لو اكتب ترتيب الخيط بالأرقام</div><p class="info">${S.cols.map((k,i)=>`<b>${i+1}</b> = ${itemName(k)}`).join(' · ')} · <b>0</b> = لولو. مثلاً 1 0 0 = حجر وحبتين لولو وهيچ لآخر الخيط.</p>${slider('seqP',['ترتيب الخيط',0,0,0,'txt'])}`}${M&&M.beadTot?`<p class="info">مجموع اللولو ${fmt(M.beadTot)} حبة.</p>`:''}`)+
     group('fade','التلاشي',p.fade>0?`${Math.round(p.fade*100)}٪`:'بدون',`${slider('fade',SL.fade)}${p.fade>0?`<div class="sub">يتلاشى باتجاه</div>${chips('fdir',FDIR)}`:''}<p class="info">الخيوط تخف تدريجياً لحد ما الثرية تذوب بالهوا من جهة.</p>`)+
     group('vol','الكتلة والتبعثر','',`${slider('vol',SL.vol)}${p.vol>0?`<div class="sub">شكل الكتلة</div>${chips('vshape',VSH)}`:''}${slider('jit',SL.jit)}${slider('drip',SL.drip)}${p.drip>0?slider('dripP',SL.dripP):''}${slider('upj',SL.upj)}`)+
-    group('color','توزيع الألوان',S.cols.length>1?(CMO[p.cmode]||(/^bot\d$/.test(p.cmode)?'آخر حجر ثابت':'')):'لون واحد',S.cols.length>1?`${cntHTML()}${chips('cmode',CMO)}<div class="sub">آخر حجر بكل خيط ثابت، والفوگ حسب النسب</div>${chips('cmode',Object.fromEntries(S.cols.map((k,i)=>['bot'+(i+1),'الأخير '+itemName(k)])))}${/^bot\d$/.test(p.cmode)?'<p class="info">آخر حجر (الأوطى) بكل خيط يكون هذا الحجر، والأحجار اللي فوگه تتوزع عشوائي بين باقي الأحجار حسب النسبة اللي تحددها بالأعلى.</p>':''}${p.cmode==='seq'?seqHTML():p.cmode!=='mix'&&p.cmode!=='random'&&!/^bot/.test(p.cmode)?slider('cblend',SL.cblend):''}`:'<p class="info">اختار أكثر من لون من خطوة الحجر حتى توزعهن.</p>')+
+    group('color','توزيع الألوان',S.cols.length>1?(CMO[p.cmode]||(/^bot\d+$/.test(p.cmode)?'آخر حجر ثابت':'')):'لون واحد',S.cols.length>1?`${cntHTML()}${chips('cmode',CMO)}<div class="sub">آخر حجر بكل خيط ثابت، والفوگ حسب النسب</div>${chips('cmode',Object.assign(Object.fromEntries(S.cols.map((k,i)=>['bot'+(i+1),'الأخير '+itemName(k)])),S.cols.length>2?{bot12:'الأخير بالتناوب: '+itemName(S.cols[0])+' / '+itemName(S.cols[1])}:{}))}${/^bot\d+$/.test(p.cmode)?'<p class="info">آخر حجر (الأوطى) بكل خيط يكون هذا الحجر، والأحجار اللي فوگه تتوزع عشوائي بين باقي الأحجار حسب النسبة اللي تحددها بالأعلى.</p>':''}${p.cmode==='seq'?seqHTML():p.cmode!=='mix'&&p.cmode!=='random'&&!/^bot/.test(p.cmode)?slider('cblend',SL.cblend):''}`:'<p class="info">اختار أكثر من لون من خطوة الحجر حتى توزعهن.</p>')+
     group('fix','التقاطعات',lastM&&lastM.hits.size?`${fmt(lastM.hits.size)} حجر`:'ما بيها',`<p class="info">أي حجرين يتقاطعون، أو خيط يعبر من داخل حجر، يطلعون بالأحمر. الترتيب يصعّد الحجر أو ينزّله لحد 12 سم، أو يلفّه، أو يزحّف خيطه لحد 3.5 سم، حتى الشكل يبقى نفسه.${FAM(S.fam).fixed?' بالكف ما يزحّف الخيوط حتى تبقى 13 سم.':''}</p><div class="opts"><button class="o ${S.arr?'on':''}" data-arr="1">رتّب تلقائياً</button><button class="o ${!S.arr?'on':''}" data-arr="0">الأصل بدون ترتيب</button></div>`)+
     group('light','السبوتات',M?`${fmt(M.spots.length)} سبوت`:'',spotsHTML(M));
   const w=$('warn');w.hidden=!(M&&clear<210);if(M&&clear<210)w.textContent=`أوطى حجر يصير على ارتفاع ${fmt(clear)} سم من الأرض. الأفضل 210 سم أو أكثر إذا الناس تمشي جوّاه.`;
@@ -2285,8 +2323,9 @@ document.addEventListener('input',ev=>{
   if(t.dataset.pt){S.P[t.dataset.pt]=t.value.trim().split(/[\s،,؛;~]+/).filter(Boolean).join('~');if(t.dataset.pt==='seqP'){if(S.P.seqP&&S.P.cmode!=='seq')S.P.cmode='seq';const L=S.P.seqP.split('~').filter(x=>x&&+x>0).length;if(L)S.P.seqN=Math.max(1,Math.round((S.P.per||L)/L))}S.mod=1;S.arr=0;liveSlide();return}
   if(t.dataset.p){const k=t.dataset.p,u=t.dataset.u,old=S.P[k];let v=+t.value;$('o_'+k).textContent=showV(v,u);S.P[k]=u==='cm'?v/100:v;S.mod=1;
     if(k==='skE'){const Ls=S.P.skL>0?S.P.skL:S.P.FL,e=Math.max(0,Math.min(Ls-S.P.FL,S.P.skE));S.P.skOX=Math.round((e+S.P.FL/2-Ls/2)*1000)/1000;const o2=$('o_skE');if(o2)o2.textContent=showV(Math.round(e*100),'cm')+` · الطرف الثاني ${Math.round((Ls-S.P.FL-e)*100)} سم`;}if(k==='H'||k==='minT')S.hSet=1;if(['wsp','rsp','gap','msp','ssp'].includes(k))S.spaceFree=1;if(k==='ssp'){S.P.spt=sptFor(S.P,S.P.ssp);delete S.P.ssp}
-    if(k==='rgp'&&S.P.taper>0){S.P.taper=Math.min(.95,Math.max(.05,S.P.rgp*Math.max(.5,S.P.turns)/(spiralLen(S.P)/(2*Math.PI))));delete S.P.rgp}
-    if(k==='turns'&&S.P.layout==='spiral'&&S.P.taper>0&&old>0){S.P.taper=Math.min(.95,Math.max(.05,S.P.taper*S.P.turns/old));const g=Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/10,e=$('s_rgp');if(e){e.value=g;$('o_rgp').textContent=showV(g,'cm')}} /* more rings keep the same gap between rings, until they reach the centre */
+    if(k==='rgp'&&S.P.taper>=1){const sp0=spiralLen(S.P)/Math.max(4,+S.P.spt);S.P.turns=Math.max(.5,Math.round(spiralLen(S.P)/(2*Math.PI)/Math.max(.02,S.P.rgp)*100)/100);delete S.P.rgp;S.P.spt=sptFor(S.P,sp0)}
+    else if(k==='rgp'&&S.P.taper>0){S.P.taper=Math.min(.95,Math.max(.05,S.P.rgp*Math.max(.5,S.P.turns)/(spiralLen(S.P)/(2*Math.PI))));delete S.P.rgp}
+    if(k==='turns'&&S.P.layout==='spiral'&&S.P.taper>0&&S.P.taper<1&&old>0){S.P.taper=Math.min(.95,Math.max(.05,S.P.taper*S.P.turns/old));const g=Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/10,e=$('s_rgp');if(e){e.value=g;$('o_rgp').textContent=showV(g,'cm')}} /* more rings keep the same gap between rings, until they reach the centre */
     /* أقل نزول up to 10 m: the drop (H) grows with it, and shrinking the drop pulls it back */
     const setSl=(q,cmv)=>{const e=$('s_'+q);if(e){e.value=cmv;$('o_'+q).textContent=showV(cmv,'cm')}};
     if(k==='minT'&&S.P.minT>S.P.H-.05){S.P.H=Math.min(10,Math.round((S.P.minT+.05)*100)/100);setSl('H',Math.round(S.P.H*100))}
@@ -2321,7 +2360,7 @@ document.addEventListener('click',ev=>{
     selChanged();return}
   if(d.size){S.size=d.size;update({now:1});return}
   if(d.idea){fromIdea(S,d.idea,S.shapeSet);if(S.shapeSet){if(!window.__lockSaid){window.__lockSaid=1;toast('الأفكار تنطبق على شكل سقفك وقياسه.\nالشكل يتغيّر بس من «شكلها بالسقف».',2600)}}else if(IDEA(d.idea).cat)toast(`${IDEA(d.idea).n} من الكتلوك، بقياسه وشكله الأصلي.`,2200);update({now:1,cine:!photo});return}
-  if(d.set==='spMode'){if(d.v==='cone'){if(!(S.P.taper>0))S.P.taper=.6}else S.P.taper=0;S.P.spt=sptFor(S.P,Math.max(FAM(S.fam).sizes.find(x=>x.L).L*1.25,.1));S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false,reframe:1});return}
+  if(d.set==='spMode'){if(d.v==='ctr'){S.P.taper=1;S.P.turns=Math.max(.5,Math.round(spiralLen(S.P)/(2*Math.PI)/.1*2)/2);S.P.spt=sptFor(S.P,.1)}else{if(d.v==='cone'){if(!(S.P.taper>0)||S.P.taper>=1)S.P.taper=.6}else S.P.taper=0;S.P.spt=sptFor(S.P,Math.max(FAM(S.fam).sizes.find(x=>x.L).L*1.25,.1))}S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false,reframe:1});return}
   if(d.set){const was=S.P[d.set];S.P[d.set]=d.v;if(d.set==='prof2'&&d.v!=='flat'&&!(S.P.amp2>0))S.P.amp2=Math.round(Math.max(.2,Math.min(.8,S.P.H*.35))*20)/20;if(d.set==='prof'&&d.v!=='flat'&&!(S.P.amp>0))S.P.amp=Math.round(Math.max(.2,Math.min(.8,S.P.H*.35))*20)/20; /* a shape with no height difference shows nothing */if(d.set==='layout'&&d.v==='spiral'&&was!=='spiral'){ /* switching into the spiral: rings that show at the ceiling, and wires about a stone and a quarter apart */
     if(!(S.P.taper>0))S.P.taper=.6;const z=FAM(S.fam).sizes.find(x=>x.L);S.P.spt=sptFor(S.P,Math.max(z.L*1.25,.1));if(!(S.P.rgap>0))S.P.rgap=Math.max(.1,z.T+.06)}S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false,reframe:1});return}
   if(d.tg){S.P[d.tg]=S.P[d.tg]?0:1;S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false});return}
@@ -2634,8 +2673,9 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=25'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=29'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
+const EXK=['xtra']; /* only ever add at the end */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
   const n=v=>{let s=String(Math.round(v*1000)/1000);return s.replace(/^(-?)0\./,'$1.')};
@@ -2645,9 +2685,10 @@ function encodeView(st,code,cam){
   const rdp=(q,e)=>{if(q.length<4)return q;let k=0,dm=0;const [a,b]=[q[0],q[q.length-1]],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9;for(let i=1;i<q.length-1;i++){const d=Math.abs((b[0]-a[0])*(a[1]-q[i][1])-(a[0]-q[i][0])*(b[1]-a[1]))/L;if(d>dm){dm=d;k=i}}return dm>e?[...rdp(q.slice(0,k+1),e).slice(0,-1),...rdp(q.slice(k),e)]:[a,b]};
   const pp=st.P.fshape==='poly'&&st.P.poly?st.P.poly:null, named=pp&&(st.shp==='carpet'?'carpet':same(pp,CARPET)?'carpet':same(pp,PEANUT)?'peanut':same(pp,CLOUD2)?'cloud2':same(pp,S_POLY)?'S':''); /* a ready shape travels as its name, a drawn one with fewer points, so the link stays short */
   const ty=st.cols.some(k=>['ya_','yr_','yt_','yh_'].some(q=>+st.P[q+TYK(k)]))?st.cols.map(k=>['ya_','yr_','yt_','yh_'].map(q=>n(+st.P[q+TYK(k)]||0)).join(':')).join(','):''; /* كل حجر بروحه, as a 13th part: yaw:random:vertical:horizontal per stone */
+  const ex=EXK.map((k,i)=>{const v=st.P[k];return v===undefined||v===BASEP[k]?'':KA[i]+(typeof v==='number'?n(v):String(v).trim().replace(/[\s,_#]+/g,'~'))}).filter(Boolean).join(','); /* keys added after KA ran out: a 14th part with its own list */
   const poly=!pp?'':named||(pp.length>40?rdp([...pp,pp[0]],.006).slice(0,-1):pp).map(([x,z])=>n(Math.round(x*100)/100)+','+n(Math.round(z*100)/100)).join(',');
   return ['1',code,st.fam,st.size,st.cols.join(','),st.cols.map(k=>n(st.ratio[k]||1)).join(','),st.ceil,st.arr?1:0,
-    [st.spotMode||'auto',st.spotN|0,n(st.spotD||.07),st.spotLay||'auto'].join(','),p.join(','),cam.map(n).join(','),poly].concat(ty?[ty]:[]).join('_');
+    [st.spotMode||'auto',st.spotN|0,n(st.spotD||.07),st.spotLay||'auto'].join(','),p.join(','),cam.map(n).join(','),poly].concat(ty||ex?[ty]:[],ex?[ex]:[]).join('_');
 }
 /* the other way: a customer link back into a full design */
 function decodeView(str){
@@ -2658,6 +2699,7 @@ function decodeView(str){
   const PN={carpet:CARPET,peanut:PEANUT,S:S_POLY,cloud2:CLOUD2};if(h[11]==='carpet')P.poly=carpetPoly(P.cS,P.cW,P.cT,P.cB);else if(PN[h[11]])P.poly=PN[h[11]].map(q=>q.slice());else if(h[11]){const q=h[11].split(',').map(Number),pts=[];for(let i=0;i+1<q.length;i+=2)pts.push([q[i],q[i+1]]);if(pts.length>2)P.poly=pts}
   if(P.fshape==='poly'&&!P.poly)P.poly=S_POLY;
   const cols=h[4].split(','),rs=h[5].split(',').map(Number),sp=h[8].split(','),c=h[10].split(',').map(Number);
+  if(h[13])h[13].split(',').forEach(t=>{const i=KA.indexOf(t[0]);if(i>=0&&EXK[i])P[EXK[i]]=num(t.slice(1))});
   if(h[12]&&/^[-\d.:,]+$/.test(h[12]))h[12].split(',').forEach((q,i)=>{if(!cols[i])return;q.split(':').forEach((v,j)=>{if(j<4)P[['ya_','yr_','yt_','yh_'][j]+TYK(cols[i])]=+v||0})});
   return {code:h[1],design:{fam:h[2],size:h[3],cols,ratio:Object.fromEntries(cols.map((k,i)=>[k,rs[i]||1])),ceil:+h[6],arr:+h[7],spotMode:sp[0],spotN:+sp[1],spotD:+sp[2],spotLay:sp[3],idea:((IDEAS.find(x=>(h[1].split('-')[2]||'').replace(/[A-Z]$/,'')===x.code)||IDEAS.find(x=>x.p.layout===P.layout)||IDEAS[0]).k),shp:h[11]==='carpet'?'carpet':h[11]==='cloud2'?'cloud2':P.layout==='twin'?'m12':undefined,drawn:P.fshape==='poly'&&h[11]!=='carpet'&&h[11]!=='cloud2'?1:0,sq:0,mod:1,P,cam:c.length>=6?{p:c.slice(0,3),t:c.slice(3,6),fov:36}:undefined}};
 }
