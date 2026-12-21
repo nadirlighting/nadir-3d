@@ -715,7 +715,7 @@ const LAYOUTS={
       if(P.taper>0){ /* cone helix: wide at the top, narrowing down; same spacing between stones all the way, and the ribbon thins as it narrows */
         const rb=P.ribbon|0, top=Math.min(P.top,P.H*0.8), hr=(rb-1)/2*P.rgap, TH0=P.turns*2*Math.PI, R=(A+B)/2, sp=2*Math.PI*R/Math.max(4,spt), span=P.H-top-2*hr, stones=[], cols=[];
         for(let s=0;s<P.strands;s++){const ph=2*Math.PI*s/P.strands;let th=0,i=0,last=0;
-          while(th<=TH0+1e-9){const u=th/TH0, f=1-P.taper*u, ang=th+ph, x=A*f*Math.cos(ang), z=B*f*Math.sin(ang), d0=top+hr+u*span, n=rb<=1?1:Math.max(2,Math.round(rb*(0.4+0.6*f))); /* a ribbon of 1 = one stone per wire */
+          while(th<=TH0+1e-9){const u=th/TH0, f=1-P.taper*u, ang=th+ph, x=A*f*Math.cos(ang), z=B*f*Math.sin(ang), d0=top+hr+u*span, n=rb<=1||P.taper>=1?Math.max(1,rb):Math.max(2,Math.round(rb*(0.4+0.6*f))); /* a ribbon of 1 = one stone per wire */
             const tan=Math.atan2(B*Math.cos(ang),-A*Math.sin(ang)), cw=Math.max(0,P.cw||0), nr=cw>0?Math.max(2,Math.floor(cw/sp+1e-6)+1):1, rs=nr>1?cw/(nr-1):0;
             for(let j=0;j<nr;j++){ /* cw: a band of ceiling points side by side across the spiral, each wire a little higher or lower */
               const off=nr>1?(j-(nr-1)/2+(i%2?.5:0))*rs:0, rr=Math.max(P.taper>=1&&nr<2?0:.02,R*f+off)/R, xx=A*rr*Math.cos(ang), zz=B*rr*Math.sin(ang);
@@ -2665,7 +2665,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=27'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=28'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
