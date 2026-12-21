@@ -1199,7 +1199,14 @@ const FAMS=[
   sizes:[{k:'L',n:'5.8 × 4.6',L:.058,W:.046,T:.035}],
   cols:[{k:'wh',n:'أبيض',c:'#f7f6f2',a:'#f7f6f2',ad:.5,frost:1},{k:'wl',n:'أبيض حليبي لامع',gloss:'#f3f2ee'}],
   d:{wsp:.07,rsp:.07,msp:.07,ringSp:.07,ringGap:.07,gap:.025},
-  note:'نفس قياس الحصاة: أطول بُعد 5.8 سم، فالمسافة بين خيط وخيط 7 سم. تگدر تخلطها ويا الحصاة الشفافة.'}
+  note:'نفس قياس الحصاة: أطول بُعد 5.8 سم، فالمسافة بين خيط وخيط 7 سم. تگدر تخلطها ويا الحصاة الشفافة.'},
+ {k:'ML',code:'NL-ML',name:'Glass leaf',ar:'ورقة شجر',kind:'dish',geo:'mleaf',shape:'oval',photo:'img/ml-tea.jpg',
+  line:'زجاج منفوخ بفقاعات، ورقة بأصابع وعنق · 18 × 15 سم',per:1,
+  sizes:[{k:'L',n:'18 × 15',L:.15,W:.15,T:.03}],
+  cols:[{k:'mt',n:'شاي بفقاعات',c:'#f6f8f8',a:'#efe6d6',ad:2,grad:'#e9b45c',rim:'#9a6a3a',photo:'img/ml-tea.jpg'},
+        {k:'mc',n:'شفاف بفقاعات',c:'#f5f8f9',a:'#e6eef0',ad:2.5,thin:1,photo:'img/ml-clear.jpg'}],
+  d:{wsp:.2,rsp:.2,msp:.19,ringSp:.2,ringGap:.19,gap:.06},
+  note:'الكود 45001 شفاف و45002 شاي. كل ورقة على خيط واحد. القياس من الكتالوج (18 × 15 مع العنق)، والشكل تقريبي من الصورة.'}
 ];
 const FAM=k=>FAMS.find(f=>f.k===k);
 /* items from several stone families in one chandelier: a key is 'ck' (the main family) or 'FK:ck' (another family) */
@@ -1687,12 +1694,31 @@ function dishGeo(sz,col){ /* the free-form wave dish: a shallow tray with a wavy
     return [x,y,z]};
   return geoCache[key]=gridGeo(26,96,fn);
 }
+function mleafGeo(sz,col){ /* the blown glass leaf (NL-ML): seven rounded fingers round a shallow cup, a curved stem out of one side; tea fades from the stem to clear tips */
+  const key='ml'+sz.L+col.k;if(geoCache[key])return geoCache[key];
+  const L=sz.L,W=sz.W,T=sz.T,c0=new THREE.Color(col.c||'#fff'),c1=new THREE.Color(col.grad||col.c||'#fff'),c2=new THREE.Color(col.rim||col.grad||col.c||'#fff');
+  const lc=[.75,1.45,2.05,2.6,3.15,3.72,4.3,4.95,5.6],la=[.35,.55,.85,1,1,.95,.8,.55,.35];
+  const R=th=>{let m=0;for(let i=0;i<lc.length;i++){let d=Math.abs(th-lc[i]);d=Math.min(d,6.2832-d);m=Math.max(m,la[i]*Math.exp(-Math.pow(d/.14,2)))}
+    let ds=Math.min(th,6.2832-th);return (.74+.26*m+.03*Math.sin(9*th+.4))*(1-.12*Math.exp(-Math.pow(ds/.3,2)))};
+  const tint=(x,z,u)=>{const d=Math.hypot(x-L*.18,z),m=col.grad?.85*(1-THREE.MathUtils.smoothstep(d,L*.1,L*.45)):0;let c=c0.clone().lerp(c1,m);if(col.rim&&u>.9)c.lerp(c2,THREE.MathUtils.smoothstep(u,.9,1)*.55);return c};
+  const bp=(u,v)=>{const th=(v+1)*Math.PI,r=u*R(th),x=r*Math.cos(th)*L/2,z=r*Math.sin(th)*W/2;
+    const y=T*(.75*u*u+.22*u*u*u*Math.sin(5*th+1.1)+.35*THREE.MathUtils.smoothstep(u,.85,1))-T*.45;return [x,y,z]};
+  const blade=gridGeo(30,180,bp,(u,v)=>{const q=bp(u,v);return tint(q[0],q[2],u)});
+  const sp=(u,v)=>{const a=(v+1)*Math.PI,rad=.0055*(1-.35*u),cx=L*(.08+.62*u),cy=T*(-.2+1.1*u*u),cz=-.012*Math.sin(u*2.2);
+    return [cx,cy+rad*Math.cos(a),cz+rad*Math.sin(a)]};
+  const stem=gridGeo(16,16,sp,()=>tint(L*.18,0,0));
+  const g=new THREE.BufferGeometry(),A=blade.attributes,B=stem.attributes,n=A.position.count;
+  const cat=k=>new THREE.Float32BufferAttribute([...A[k].array,...B[k].array],3);
+  g.setAttribute('position',cat('position'));g.setAttribute('normal',cat('normal'));g.setAttribute('color',cat('color'));
+  g.setIndex([...blade.index.array,...stem.index.array.map(i=>i+n)]);g.translate(-L*.05,0,0);
+  return geoCache[key]=g;
+}
 const sphereGeo=d=>geoCache['sp'+d]||(geoCache['sp'+d]=new THREE.SphereGeometry(d/2,48,32));
 function solidMat(col){ /* mirror metal, glossy black, or glass, per colour */
   const key='s'+col.k+(col.metal||col.gloss||col.c||'');if(matCache[key])return matCache[key];
   if(col.metal)return matCache[key]=new THREE.MeshPhysicalMaterial({color:col.metal,metalness:1,roughness:.05,envMapIntensity:1.8,side:THREE.DoubleSide});
   if(col.gloss)return matCache[key]=new THREE.MeshPhysicalMaterial({color:col.gloss,metalness:0,roughness:.06,clearcoat:1,clearcoatRoughness:.02,envMapIntensity:1.4,side:THREE.DoubleSide});
-  return matCache[key]=new THREE.MeshPhysicalMaterial({color:col.streak?'#ffffff':col.c,vertexColors:!!col.streak,transmission:col.frost?.75:.96,thickness:col.thin?.004:.006,ior:1.5,iridescence:col.frost?0:.25,iridescenceIOR:1.3,
+  return matCache[key]=new THREE.MeshPhysicalMaterial({color:col.streak||col.grad?'#ffffff':col.c,vertexColors:!!(col.streak||col.grad),transmission:col.frost?.75:.96,thickness:col.thin?.004:.006,ior:1.5,iridescence:col.frost?0:.25,iridescenceIOR:1.3,
     roughness:col.frost?.45:.02,attenuationColor:col.a,attenuationDistance:col.ad*2,emissive:col.frost?'#000':col.a,emissiveIntensity:.08,dispersion:col.frost?0:.25,specularIntensity:1,clearcoat:col.frost?0:.6,clearcoatRoughness:.02,envMapIntensity:2.3,side:THREE.DoubleSide});
 }
 const tipMat=new THREE.MeshPhysicalMaterial({color:'#d9a93a',metalness:1,roughness:.12,envMapIntensity:1.8,side:THREE.DoubleSide});
@@ -1780,7 +1806,7 @@ function buildGroup(st,M){
     else if(f.kind==='rock')meshes=[new THREE.InstancedMesh(rockGeo(Msz,+vi),glassMat(col,1),ids.length)];
     else if(f.kind==='sphere'){const z=f.sizes.find(x=>x.k===vi&&x.L)||Msz;meshes=[new THREE.InstancedMesh(sphereGeo(z.L),solidMat(col),ids.length)]}
     else if(f.kind==='wave')meshes=[new THREE.InstancedMesh(waveGeo(Msz,col),solidMat(col),ids.length)];
-    else if(f.kind==='dish')meshes=[new THREE.InstancedMesh(dishGeo(Msz,col),solidMat(col),ids.length)];
+    else if(f.kind==='dish')meshes=[new THREE.InstancedMesh(f.geo==='mleaf'?mleafGeo(Msz,col):dishGeo(Msz,col),solidMat(col),ids.length)];
     else{meshes=[new THREE.InstancedMesh(handGeo(Msz,col,col.tip?'body':''),solidMat(col),ids.length)];
       if(col.tip)meshes.push(new THREE.InstancedMesh(handGeo(Msz,col,'tip'),tipMat,ids.length))}
     meshes.forEach(m=>{m.frustumCulled=false;grp.add(m)});
@@ -2096,7 +2122,7 @@ async function renderThumbs(){
       if(f.kind==='pebble')m=new THREE.Mesh(pebbleGeo(sz,0),glassMat(col));
       else if(f.kind==='sphere')m=new THREE.Mesh(sphereGeo(.15),solidMat(col));
       else if(f.kind==='wave')m=new THREE.Mesh(waveGeo(sz,col),solidMat(col));
-      else if(f.kind==='dish')m=new THREE.Mesh(dishGeo(sz,col),solidMat(col));
+      else if(f.kind==='dish')m=new THREE.Mesh(f.geo==='mleaf'?mleafGeo(sz,col):dishGeo(sz,col),solidMat(col));
       else{m=new THREE.Group();m.add(new THREE.Mesh(handGeo(sz,col,col.tip?'body':''),solidMat(col)));if(col.tip)m.add(new THREE.Mesh(handGeo(sz,col,'tip'),tipMat))}
       if(f.kind==='leaf')m.rotation.set(1.1,0,.5);else if(f.kind==='dish')m.rotation.set(.9,.3,.2);else if(f.kind==='wave')m.rotation.set(.3,.2,.5);else m.rotation.set(.5,.8,.2);
       ts.add(m);
@@ -2639,7 +2665,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=26'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=27'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
