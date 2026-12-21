@@ -566,9 +566,10 @@ function outlinePts(a,b){
   return p;
 }
 function spiralLen(p){ /* length of one turn of the spiral (outer ring), so the wire spacing in cm can drive «أحجار بكل لفة» */
-  const keep=Object.assign({},P);Object.assign(P,BASEP,p);const [a,b]=half(),m=Math.min(0.06,Math.min(a,b)*0.3),A=a-m,B=b-m;
+  const keep=Object.assign({},P);Object.assign(P,BASEP,p);const [a,b]=half(),m=p.taper>=1?0:Math.min(0.06,Math.min(a,b)*0.3),A=a-m,B=b-m;
   const len=p.taper>0?Math.PI*(A+B):perimeter(A,B);Object.assign(P,keep);return Math.max(.05,len)}
-function sptFor(p,sp){return Math.max(4,Math.min(400,Math.round(spiralLen(p)/Math.max(.03,sp)/(p.taper>0?1:Math.max(1,p.strands|0)))))}
+function sptFor(p,sp){if(p.taper>=1)return Math.round(spiralLen(p)/Math.max(.03,sp)*1000)/1000; /* to the centre: exact spacing, like his plans */
+  return Math.max(4,Math.min(400,Math.round(spiralLen(p)/Math.max(.03,sp)/(p.taper>0?1:Math.max(1,p.strands|0)))))}
 function perimeter(a,b){const p=outlinePts(a,b);let s=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];s+=Math.hypot(q[0]-p[i][0],q[1]-p[i][1]);}return s;}
 function along(a,b,count,phase){ // equally spaced by arc length, with tangent angle
   const p=outlinePts(a,b), cum=[0];
@@ -710,18 +711,21 @@ const LAYOUTS={
   spiral:{name:'حلزوني',group:'سلسلة',
     sliders:[['strands','عدد السلاسل',1,4,1],['turns','عدد اللفات (الحلقات)',0.5,10,0.5],['ssp','المسافة بين خيط وخيط',5,60,1,'cm'],['ribbon','عرض الشريط (أحجار فوق بعض)',1,6,1],['rgap','المسافة العمودية داخل الشريط',4,50,1,'cm'],['top','أول حجر تحت السقف',5,500,5,'cm'],['rgp','المسافة بين حلقة وحلقة (بالسقف)',3,60,1,'cm'],['cw','عرض الشريط بالسقف (طلفات جنب بعض)',0,60,1,'cm']],
     build(){
-      const [a,b]=half(), m=Math.min(0.06,Math.min(a,b)*0.3), A=a-m, B=b-m, spt=P.spt|0;
+      const [a,b]=half(), m=P.taper>=1?0:Math.min(0.06,Math.min(a,b)*0.3), A=a-m, B=b-m, spt=P.taper>=1?Math.max(4,+P.spt):P.spt|0;
       if(P.taper>0){ /* cone helix: wide at the top, narrowing down; same spacing between stones all the way, and the ribbon thins as it narrows */
         const rb=P.ribbon|0, top=Math.min(P.top,P.H*0.8), hr=(rb-1)/2*P.rgap, TH0=P.turns*2*Math.PI, R=(A+B)/2, sp=2*Math.PI*R/Math.max(4,spt), span=P.H-top-2*hr, stones=[], cols=[];
-        for(let s=0;s<P.strands;s++){const ph=2*Math.PI*s/P.strands;let th=0,i=0;
+        for(let s=0;s<P.strands;s++){const ph=2*Math.PI*s/P.strands;let th=0,i=0,last=0;
           while(th<=TH0+1e-9){const u=th/TH0, f=1-P.taper*u, ang=th+ph, x=A*f*Math.cos(ang), z=B*f*Math.sin(ang), d0=top+hr+u*span, n=rb<=1?1:Math.max(2,Math.round(rb*(0.4+0.6*f))); /* a ribbon of 1 = one stone per wire */
             const tan=Math.atan2(B*Math.cos(ang),-A*Math.sin(ang)), cw=Math.max(0,P.cw||0), nr=cw>0?Math.max(2,Math.floor(cw/sp+1e-6)+1):1, rs=nr>1?cw/(nr-1):0;
             for(let j=0;j<nr;j++){ /* cw: a band of ceiling points side by side across the spiral, each wire a little higher or lower */
-              const off=nr>1?(j-(nr-1)/2+(i%2?.5:0))*rs:0, rr=Math.max(.02,R*f+off)/R, xx=A*rr*Math.cos(ang), zz=B*rr*Math.sin(ang);
+              const off=nr>1?(j-(nr-1)/2+(i%2?.5:0))*rs:0, rr=Math.max(P.taper>=1&&nr<2?0:.02,R*f+off)/R, xx=A*rr*Math.cos(ang), zz=B*rr*Math.sin(ang);
               if(nr>1&&!inside(xx,zz,0))continue;
               const dj=nr>1?(hash01(i*31+j*7+s*101,P.seed+5)-.5)*P.rgap*.5:0, c={s,x:xx,z:zz,stones:[]};cols.push(c);
               for(let w=0;w<n;w++){const st={x:xx,z:zz,d:d0+dj+(w-(n-1)/2)*P.rgap,i,w,sn:s,yaw:-tan,tilt:-Math.atan2(span,TH0*R*(1-P.taper/2)),ord:i*10+w+j*.1};if(P.orient==='vertical')st.d-=L/2;stones.push(st);c.stones.push(st)}}
-            th+=sp/Math.max(0.05,R*f);i++;}}
+            if(P.taper>=1){ /* to the centre (his plan): next point exactly sp further along the spiral, last point on the centre */
+              let go=sp;const g=R/TH0;while(go>0&&th<TH0){const r=Math.max(0,R-g*th),dth=Math.min(.01,TH0-th),ds=Math.hypot(r,g)*dth;if(ds>=go){th+=dth*go/ds;go=0}else{go-=ds;th+=dth}}
+              if(th>=TH0-1e-9&&!last){th=TH0;last=1}else if(th>=TH0-1e-9)break;}
+            else th+=sp/Math.max(0.05,R*f);i++;}}
         return {stones,cols,info:`${(+P.turns).toLocaleString('ar-IQ')} حلقة، كل حلقة تنزل ${Math.round(span/Math.max(.5,P.turns)*100)} سم، وبين حلقة وحلقة بالسقف حوالي ${Math.round(R*P.taper/Math.max(.5,P.turns)*100)} سم`+(P.cw>0?`، وعرض الشريط ${Math.round(P.cw*100)} سم`:'')};
       }
       const N=Math.max(2,Math.round(P.turns*spt));
@@ -738,7 +742,7 @@ const LAYOUTS={
         }}
       return {stones,cols:[...cols.values()],info:`كل لفة تنزل ${Math.round(spt*dz*100)} سم بميلان ${Math.round(slope*180/Math.PI)}°`,pitch:spt*dz,slope};
     },
-    overlay(map){const [a,b]=half(),m=Math.min(0.06,Math.min(a,b)*0.3);
+    overlay(map){const [a,b]=half(),m=P.taper>=1?0:Math.min(0.06,Math.min(a,b)*0.3);
       if(P.taper>0){let h='';const A=a-m,B=b-m,TH0=P.turns*2*Math.PI;for(let s2=0;s2<P.strands;s2++){const pts=[];for(let k=0;k<=400;k++){const u=k/400,th=u*TH0,f=1-P.taper*u,ang=th+2*Math.PI*s2/P.strands;pts.push(map(A*f*Math.cos(ang),B*f*Math.sin(ang)).join(','))}h+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".55"/>`}return h}
       const p=outlinePts(a-m,b-m).filter((_,i)=>i%4===0).map(([x,z])=>map(x,z).join(',')).join(' ');return `<polygon points="${p}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`;}
   },
@@ -2118,7 +2122,7 @@ const SDIR={start:'البداية أعلى',end:'النهاية أعلى'};
 const FDIR={down:'الذيل تحت يخف',end:'نهاية الطول',start:'بداية الطول',both:'الطرفين',edge:'الأطراف',center:'الوسط'};
 const openG=new Set(['layout']);
 function slider(k,def){
-  let [lab,mn,mx,stp,u]=def;const p=k==='rgp'?Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/1000:k==='ssp'?Math.round(spiralLen(S.P)/Math.max(4,S.P.spt|0)/(S.P.taper>0?1:Math.max(1,S.P.strands|0))*1000)/1000:k==='skE'?(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)/2+(S.P.skOX||0)):S.P[k];if(k==='skE')mx=Math.max(0,Math.round(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)*100));if(k==='gap')lab+=' (يشتغل إذا أكثر من حجر على الخيط)';
+  let [lab,mn,mx,stp,u]=def;const p=k==='rgp'?Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/1000:k==='ssp'?Math.round(spiralLen(S.P)/Math.max(4,S.P.taper>=1?+S.P.spt:S.P.spt|0)/(S.P.taper>0?1:Math.max(1,S.P.strands|0))*1000)/1000:k==='skE'?(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)/2+(S.P.skOX||0)):S.P[k];if(k==='skE')mx=Math.max(0,Math.round(((S.P.skL>0?S.P.skL:S.P.FL)-S.P.FL)*100));if(k==='gap')lab+=' (يشتغل إذا أكثر من حجر على الخيط)';
   if(u==='bool')return `<div class="tg"><span>${lab}</span><button data-tg="${k}" class="${p?'on':''}">${p?'نعم':'لا'}</button></div>`;
   if(u==='txt')return `<div class="sl"><label for="s_${k}">${lab}</label><input type="text" inputmode="decimal" id="s_${k}" data-pt="${k}" value="${String(p==null?'':p).replace(/~/g,' ')}" placeholder="مثلاً: 90 220" dir="ltr" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #8886;background:transparent;color:inherit"></div>`;
   const val=u==='cm'?Math.round(p*100*10)/10:p;
@@ -2148,7 +2152,7 @@ function renderGroups(){
   const seqL=p.cmode==='seq'?String(p.seqP||'').split('~').map(Number).filter(v=>v>=1&&v<=S.cols.length):[];
   const seqNm=()=>{const k=S.cols[seqL[0]-1]||'',[fk,ck]=k.includes(':')?k.split(':'):[S.fam,k],ff=FAM(fk)||f;return `${ff.ar||''} ${((ff.cols||[]).find(c=>c.k===ck)||{n:''}).n}`.trim()||'التكرار'};
   const spOn=p.layout==='spiral'&&p.taper>0;
-  const spHead=p.layout==='spiral'?`<div class="sub">شكل الحلزون</div><div class="opts"><button class="o ${spOn?'on':''}" data-set="spMode" data-v="cone">حلقات تنزل وتصغر لجوه</button><button class="o ${spOn?'':'on'}" data-set="spMode" data-v="col">عمود (اللفات على نفس الدائرة)</button></div>`:'';
+  const spHead=p.layout==='spiral'?`<div class="sub">شكل الحلزون</div><div class="opts"><button class="o ${spOn&&p.taper<1?'on':''}" data-set="spMode" data-v="cone">حلقات تنزل وتصغر لجوه</button><button class="o ${p.taper>=1?'on':''}" data-set="spMode" data-v="ctr">من الحافة لحد المركز (مثل المخطط)</button><button class="o ${spOn?'':'on'}" data-set="spMode" data-v="col">عمود (اللفات على نفس الدائرة)</button></div>`:'';
   const flHead=p.layout==='flow'?'<div class="sub">الشرائط تمشي ويه</div>'+chips('flowE',{auto:'تلقائي (الحافة الأكثر تموّج)',hi:'الحافة الأولى',lo:'الحافة الثانية',both:'الحافتين سوة'}):'';
   const laySl=flHead+spHead+lay.sliders.filter(s=>!(p.layout==='spiral'&&!spOn&&(s[0]==='rgp'||s[0]==='cw'))).map(s=>{const [k,lab,mn,mx,stp,u]=s;
     if(k==='per'&&S.cols.length>1&&[p.cnt1,p.cnt2,p.cnt3].slice(0,S.cols.length).some(v=>v>0))return `<p class="info">أحجار كل خيط = ${fmt([p.cnt1,p.cnt2,p.cnt3].slice(0,S.cols.length).reduce((a,b)=>a+(b|0),0))}، تنحسب من «عدد كل نوع على كل خيط» بتوزيع الألوان.</p>`;
@@ -2285,8 +2289,9 @@ document.addEventListener('input',ev=>{
   if(t.dataset.pt){S.P[t.dataset.pt]=t.value.trim().split(/[\s،,؛;~]+/).filter(Boolean).join('~');if(t.dataset.pt==='seqP'){if(S.P.seqP&&S.P.cmode!=='seq')S.P.cmode='seq';const L=S.P.seqP.split('~').filter(x=>x&&+x>0).length;if(L)S.P.seqN=Math.max(1,Math.round((S.P.per||L)/L))}S.mod=1;S.arr=0;liveSlide();return}
   if(t.dataset.p){const k=t.dataset.p,u=t.dataset.u,old=S.P[k];let v=+t.value;$('o_'+k).textContent=showV(v,u);S.P[k]=u==='cm'?v/100:v;S.mod=1;
     if(k==='skE'){const Ls=S.P.skL>0?S.P.skL:S.P.FL,e=Math.max(0,Math.min(Ls-S.P.FL,S.P.skE));S.P.skOX=Math.round((e+S.P.FL/2-Ls/2)*1000)/1000;const o2=$('o_skE');if(o2)o2.textContent=showV(Math.round(e*100),'cm')+` · الطرف الثاني ${Math.round((Ls-S.P.FL-e)*100)} سم`;}if(k==='H'||k==='minT')S.hSet=1;if(['wsp','rsp','gap','msp','ssp'].includes(k))S.spaceFree=1;if(k==='ssp'){S.P.spt=sptFor(S.P,S.P.ssp);delete S.P.ssp}
-    if(k==='rgp'&&S.P.taper>0){S.P.taper=Math.min(.95,Math.max(.05,S.P.rgp*Math.max(.5,S.P.turns)/(spiralLen(S.P)/(2*Math.PI))));delete S.P.rgp}
-    if(k==='turns'&&S.P.layout==='spiral'&&S.P.taper>0&&old>0){S.P.taper=Math.min(.95,Math.max(.05,S.P.taper*S.P.turns/old));const g=Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/10,e=$('s_rgp');if(e){e.value=g;$('o_rgp').textContent=showV(g,'cm')}} /* more rings keep the same gap between rings, until they reach the centre */
+    if(k==='rgp'&&S.P.taper>=1){const sp0=spiralLen(S.P)/Math.max(4,+S.P.spt);S.P.turns=Math.max(.5,Math.round(spiralLen(S.P)/(2*Math.PI)/Math.max(.02,S.P.rgp)*100)/100);delete S.P.rgp;S.P.spt=sptFor(S.P,sp0)}
+    else if(k==='rgp'&&S.P.taper>0){S.P.taper=Math.min(.95,Math.max(.05,S.P.rgp*Math.max(.5,S.P.turns)/(spiralLen(S.P)/(2*Math.PI))));delete S.P.rgp}
+    if(k==='turns'&&S.P.layout==='spiral'&&S.P.taper>0&&S.P.taper<1&&old>0){S.P.taper=Math.min(.95,Math.max(.05,S.P.taper*S.P.turns/old));const g=Math.round(spiralLen(S.P)/(2*Math.PI)*S.P.taper/Math.max(.5,S.P.turns)*1000)/10,e=$('s_rgp');if(e){e.value=g;$('o_rgp').textContent=showV(g,'cm')}} /* more rings keep the same gap between rings, until they reach the centre */
     /* أقل نزول up to 10 m: the drop (H) grows with it, and shrinking the drop pulls it back */
     const setSl=(q,cmv)=>{const e=$('s_'+q);if(e){e.value=cmv;$('o_'+q).textContent=showV(cmv,'cm')}};
     if(k==='minT'&&S.P.minT>S.P.H-.05){S.P.H=Math.min(10,Math.round((S.P.minT+.05)*100)/100);setSl('H',Math.round(S.P.H*100))}
@@ -2321,7 +2326,7 @@ document.addEventListener('click',ev=>{
     selChanged();return}
   if(d.size){S.size=d.size;update({now:1});return}
   if(d.idea){fromIdea(S,d.idea,S.shapeSet);if(S.shapeSet){if(!window.__lockSaid){window.__lockSaid=1;toast('الأفكار تنطبق على شكل سقفك وقياسه.\nالشكل يتغيّر بس من «شكلها بالسقف».',2600)}}else if(IDEA(d.idea).cat)toast(`${IDEA(d.idea).n} من الكتلوك، بقياسه وشكله الأصلي.`,2200);update({now:1,cine:!photo});return}
-  if(d.set==='spMode'){if(d.v==='cone'){if(!(S.P.taper>0))S.P.taper=.6}else S.P.taper=0;S.P.spt=sptFor(S.P,Math.max(FAM(S.fam).sizes.find(x=>x.L).L*1.25,.1));S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false,reframe:1});return}
+  if(d.set==='spMode'){if(d.v==='ctr'){S.P.taper=1;S.P.turns=Math.max(.5,Math.round(spiralLen(S.P)/(2*Math.PI)/.1*2)/2);S.P.spt=sptFor(S.P,.1)}else{if(d.v==='cone'){if(!(S.P.taper>0)||S.P.taper>=1)S.P.taper=.6}else S.P.taper=0;S.P.spt=sptFor(S.P,Math.max(FAM(S.fam).sizes.find(x=>x.L).L*1.25,.1))}S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false,reframe:1});return}
   if(d.set){const was=S.P[d.set];S.P[d.set]=d.v;if(d.set==='prof2'&&d.v!=='flat'&&!(S.P.amp2>0))S.P.amp2=Math.round(Math.max(.2,Math.min(.8,S.P.H*.35))*20)/20;if(d.set==='prof'&&d.v!=='flat'&&!(S.P.amp>0))S.P.amp=Math.round(Math.max(.2,Math.min(.8,S.P.H*.35))*20)/20; /* a shape with no height difference shows nothing */if(d.set==='layout'&&d.v==='spiral'&&was!=='spiral'){ /* switching into the spiral: rings that show at the ceiling, and wires about a stone and a quarter apart */
     if(!(S.P.taper>0))S.P.taper=.6;const z=FAM(S.fam).sizes.find(x=>x.L);S.P.spt=sptFor(S.P,Math.max(z.L*1.25,.1));if(!(S.P.rgap>0))S.P.rgap=Math.max(.1,z.T+.06)}S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false,reframe:1});return}
   if(d.tg){S.P[d.tg]=S.P[d.tg]?0:1;S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false});return}
@@ -2634,7 +2639,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=25'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=26'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
