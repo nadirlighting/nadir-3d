@@ -553,10 +553,15 @@ function leafEdges(t){
   const e=leafRaw(t),u=(e[0]-_lfN.c)*_lfN.k,l=(e[1]-_lfN.c)*_lfN.k;return u>=l?[u,l]:[(u+l)/2,(u+l)/2];}
 /* إنفنتي ∞: a band of width bw on a figure eight (Bernoulli's lemniscate stretched to the area), so every layout keeps to the band, not its bounding box */
 function eightPts(a,b,off,n){const h=Math.max(.02,(P.bw||.34)/2),A=Math.max(.05,a-h),B=Math.max(.03,b-h),c=[];n=n||720;
-  for(let k=0;k<n;k++){const t=2*Math.PI*k/n,q=1+Math.sin(t)**2;c.push([A*Math.cos(t)/q,B*2*Math.SQRT2*Math.sin(t)*Math.cos(t)/q])}
+  if(P.e8c){ /* «بدون تقاطع» (Dec 30): one closed loop round the eight that never crosses itself (a Cassini oval: two lobes joined by a waist), the waist leaves a gap between the two sides of the band */
+    const raw=m=>{const q=[];for(let k=0;k<n;k++){const t=2*Math.PI*k/n,c2=Math.cos(2*t),r=Math.sqrt(Math.max(0,c2+Math.sqrt(c2*c2+m)));q.push([r*Math.cos(t),-r*Math.sin(t)])}return q};
+    const want=Math.min(.6,(h+.03)/B),ratio=q=>{const mx=Math.max(...q.map(p=>p[0])),mz=Math.max(...q.map(p=>Math.abs(p[1]))),w=Math.abs(q[Math.round(n/4)][1]);return [w/mz,mx,mz]};
+    let lo=.001,hi=3;for(let i=0;i<30;i++){const m=(lo+hi)/2;if(ratio(raw(m))[0]<want)lo=m;else hi=m}
+    const q=raw((lo+hi)/2),[,mx,mz]=ratio(q);q.forEach(p=>c.push([p[0]/mx*A,p[1]/mz*B]))}
+  else for(let k=0;k<n;k++){const t=2*Math.PI*k/n,q=1+Math.sin(t)**2;c.push([A*Math.cos(t)/q,B*2*Math.SQRT2*Math.sin(t)*Math.cos(t)/q])}
   if(!off)return c;return c.map((p,k)=>{const q=c[(k+1)%n],o=c[(k+n-1)%n],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1;return [p[0]-dz/l*off,p[1]+dx/l*off]})}
 let _e8={k:'',g:null};
-function eightDist(x,z){const [a,b]=half(),k=a+','+b+','+P.bw;if(_e8.k!==k){const c=eightPts(a,b,0,720),g=new Map();c.forEach(p=>{const q=Math.floor(p[0]/.1)+','+Math.floor(p[1]/.1);if(!g.has(q))g.set(q,[]);g.get(q).push(p)});_e8={k,g,c}}
+function eightDist(x,z){const [a,b]=half(),k=a+','+b+','+P.bw+','+(P.e8c|0);if(_e8.k!==k){const c=eightPts(a,b,0,720),g=new Map();c.forEach(p=>{const q=Math.floor(p[0]/.1)+','+Math.floor(p[1]/.1);if(!g.has(q))g.set(q,[]);g.get(q).push(p)});_e8={k,g,c}}
   const i=Math.floor(x/.1),j=Math.floor(z/.1);let d=1e9;for(let r=1;r<40&&d>(r-1)*.1;r++){for(let di=-r;di<=r;di++)for(let dj=-r;dj<=r;dj++){if(Math.max(Math.abs(di),Math.abs(dj))!==r&&r>1)continue;const g=_e8.g.get((i+di)+','+(j+dj));if(g)for(const p of g){const t=Math.hypot(p[0]-x,p[1]-z);if(t<d)d=t}}}return d}
 function inside(x,z,m){m=m||0;const [a,b]=half();
   if(P.fshape==='eight')return Math.abs(x)<=a-m+1e-9&&Math.abs(z)<=b-m+1e-9&&eightDist(x,z)<=(P.bw||.34)/2-m+1e-9;
@@ -888,14 +893,14 @@ const LAYOUTS={
     build(){
       const [a,b]=half(),rows=Math.max(1,P.rows|0),rs=Math.max(.02,P.rsp),hb=(rows-1)/2*rs,m=.02,hw=P.fshape==='eight'?Math.max(.02,(P.bw||.34)/2):hb+m,A=Math.max(.1,a-hw),B=Math.max(.05,b-hw);
       const cur=t=>{const q=1+Math.sin(t)**2;return [A*Math.cos(t)/q,B*2*Math.SQRT2*Math.sin(t)*Math.cos(t)/q]}; /* Bernoulli's lemniscate, stretched to the area */
-      const N=1600,base=[];for(let k=0;k<N;k++)base.push(cur(2*Math.PI*k/N));
+      const N=1600,base=P.fshape==='eight'?eightPts(a,b,0,N):[];if(!base.length)for(let k=0;k<N;k++)base.push(cur(2*Math.PI*k/N));
       const nrm=base.map((p,k)=>{const q=base[(k+1)%N],o=base[(k+N-1)%N],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1;return [-dz/l,dx/l,Math.atan2(dz,dx)]});
       const per=Math.max(1,P.per|0),step=(P.orient==='vertical'?L:(VOLSHAPES[TYPES[0].shape]?TV:TH))+P.gap,amp=Math.max(0,Math.min(P.amp||0,P.H-(per-1)*step-.1));
       let sp=Math.max(.03,P.wsp);const stones=[],cols=[],grid=new Map(),cell=sp,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
       const near=(x,z,r)=>{const i=Math.floor(x/cell),j=Math.floor(z/cell);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const g=grid.get((i+di)+','+(j+dj));if(g&&g.some(c=>Math.hypot(c.x-x,c.z-z)<r))return true}return false};
       /* the drop, like his PCC06 picture (Dec 30): the whole back arc of the left loop, from its tip to the crossing, hangs low, deepest in its middle and grading up to both ends; the front of that loop and the right loop hang high */
       const tc=.8*Math.PI,tw=.34*Math.PI,
-        dropAt=(x,z,t)=>{if(P.fshape!=='eight')return amp*(1-Math.cos(Math.PI*Math.min(1,Math.abs(x)/A)))/2;const u=Math.abs(t-tc)/tw,k=u>=1?0:Math.cos(u*Math.PI/2)**2;return amp*(1-k)}; /* how far above H this wire's lowest stone sits; t runs along the eight (π/2 to π = back of the left loop) */
+        dropAt=(x,z,t)=>{if(P.fshape!=='eight')return amp*(1-Math.cos(Math.PI*Math.min(1,Math.abs(x)/A)))/2;if(P.e8c)return amp*(1+Math.cos(2*(t-.75*Math.PI)))/2; /* the closed loop slopes like a ride: high over the back of the left loop, low at the back of the right one, high again at its front, low at the front of the left one */const u=Math.abs(t-tc)/tw,k=u>=1?0:Math.cos(u*Math.PI/2)**2;return amp*(1-k)}; /* how far above H this wire's lowest stone sits; t runs along the eight (π/2 to π = back of the left loop) */
       FLOWS=[];let nSkip=0;
       for(let r=0;r<rows;r++){const off=(r-(rows-1)/2)*rs,line=base.map((p,k)=>[p[0]+nrm[k][0]*off,p[1]+nrm[k][1]*off]);FLOWS.push([...line,line[0]]);
         let acc=sp/2*(r%2),prev=line[0];
@@ -1267,7 +1272,7 @@ function normSel(st){ /* the biggest stone sets the spacing; its items keep shor
   st.ratio={};full.forEach((k,i)=>st.ratio[st.cols[i]]=r[k]);return ch}
 const BASEP={arN:5,arW:.8,arV:.5,twX:5,twW:1.2,twZ:.55,twT:2.5,cring:4,cS:1,cW:1,cT:1,cB:1,flowE:'auto',beadMode:'top',prof2:'flat',amp2:0,cnt1:0,cnt2:0,cnt3:0,seqN:0,seqP:'',seqDir:'top',seqShift:0,skL:0,skW:0,skOX:0,sides:'one',lnA:'',lnB:'',lnM:.05,lnE:0,rot:0,mir:0,minT:0,beadD:.012,layout:'grid',fshape:'circle',D:1.2,FL:2,FW:.8,lw:1,H:1.2,orient:'flat',rows:3,wires:10,wsp:.11,rsp:.11,per:1,gap:.05,stag:0,wave:0,fill:1,hex:1,hexC:0,
   strands:1,turns:1.75,spt:30,ribbon:2,rgap:.1,top:.3,rings:3,ringGap:.1,ringSp:.1,cone:0,center:0,
-  prof:'flat',amp:0,waves:2,rnd:0,seed:1,wamp:.2,taper:0,cw:0,xtra:0,yawMode:'auto',yawA:0,yawR:0,rtw:.5,cr:0,sw:.4,lobes:8,lobeD:.3,bw:.4,xang:50,fade:0,fdir:'end',sdir:'start',vol:0,vshape:'uniform',jit:0,drip:0,dripP:.15,cmode:'mix',cblend:.3,msp:.1,dens:.9,upj:0,beads:0};
+  prof:'flat',amp:0,waves:2,rnd:0,seed:1,wamp:.2,taper:0,cw:0,xtra:0,e8c:0,yawMode:'auto',yawA:0,yawR:0,rtw:.5,cr:0,sw:.4,lobes:8,lobeD:.3,bw:.4,xang:50,fade:0,fdir:'end',sdir:'start',vol:0,vshape:'uniform',jit:0,drip:0,dripP:.15,cmode:'mix',cblend:.3,msp:.1,dens:.9,upj:0,beads:0};
 const CLOUD2=[[-1.0,-0.0],[-0.997,-0.096],[-0.99,-0.191],[-0.977,-0.283],[-0.96,-0.369],[-0.939,-0.449],[-0.913,-0.521],[-0.884,-0.583],[-0.852,-0.636],[-0.817,-0.677],[-0.781,-0.706],[-0.744,-0.722],[-0.705,-0.726],[-0.667,-0.717],[-0.63,-0.695],[-0.595,-0.661],[-0.561,-0.616],[-0.525,-0.58],[-0.488,-0.557],[-0.45,-0.548],[-0.412,-0.554],[-0.375,-0.575],[-0.339,-0.609],[-0.306,-0.656],[-0.276,-0.716],[-0.247,-0.779],[-0.216,-0.836],[-0.184,-0.886],[-0.149,-0.926],[-0.113,-0.958],[-0.076,-0.982],[-0.038,-0.996],[-0.0,-1.0],[0.038,-0.996],[0.076,-0.982],[0.113,-0.958],[0.149,-0.926],[0.184,-0.886],[0.216,-0.836],[0.247,-0.779],[0.276,-0.716],[0.306,-0.656],[0.339,-0.609],[0.375,-0.575],[0.412,-0.554],[0.45,-0.548],[0.488,-0.557],[0.525,-0.58],[0.561,-0.616],[0.595,-0.661],[0.63,-0.695],[0.667,-0.717],[0.705,-0.726],[0.744,-0.722],[0.781,-0.706],[0.817,-0.677],[0.852,-0.636],[0.884,-0.583],[0.913,-0.521],[0.939,-0.449],[0.96,-0.369],[0.977,-0.283],[0.99,-0.191],[0.997,-0.096],[1.0,-0.0],[0.997,0.096],[0.99,0.191],[0.977,0.283],[0.96,0.369],[0.939,0.449],[0.913,0.521],[0.884,0.583],[0.852,0.636],[0.817,0.677],[0.781,0.706],[0.744,0.722],[0.705,0.726],[0.667,0.717],[0.63,0.695],[0.595,0.661],[0.561,0.616],[0.525,0.58],[0.488,0.557],[0.45,0.548],[0.412,0.554],[0.375,0.575],[0.339,0.609],[0.306,0.656],[0.276,0.716],[0.247,0.779],[0.216,0.836],[0.184,0.886],[0.149,0.926],[0.113,0.958],[0.076,0.982],[0.038,0.996],[0.0,1.0],[-0.038,0.996],[-0.076,0.982],[-0.113,0.958],[-0.149,0.926],[-0.184,0.886],[-0.216,0.836],[-0.247,0.779],[-0.276,0.716],[-0.306,0.656],[-0.339,0.609],[-0.375,0.575],[-0.412,0.554],[-0.45,0.548],[-0.488,0.557],[-0.525,0.58],[-0.561,0.616],[-0.595,0.661],[-0.63,0.695],[-0.667,0.717],[-0.705,0.726],[-0.744,0.722],[-0.781,0.706],[-0.817,0.677],[-0.852,0.636],[-0.884,0.583],[-0.913,0.521],[-0.939,0.449],[-0.96,0.369],[-0.977,0.283],[-0.99,0.191],[-0.997,0.096]]; /* Ghaith's plan Dec 12: two round ends (r 26.5 cm) and a bigger middle (r 36.5 cm) joined by soft waists, 185 × 73 cm */
 const IDEAS=[
  /* from the Nadir catalogue (Bowls compositions), sizes and drops as printed there */
@@ -2269,7 +2274,7 @@ function shapeStepHTML(){
   else if(k==='sky')dims=slider('FL',SL.FL)+slider('FW',SL.FW)+'<div class="sub">السكايلايت نفسه، إذا أكبر من الثريا</div>'+slider('skL',SL.skL)+slider('skW',SL.skW)+slider('skE',SL.skE)+'<div class="sub">البروفايلات على الطول</div>'+slider('skNA',SL.skNA)+slider('skEA',SL.skEA)+'<div class="sub">البروفايلات على العرض</div>'+slider('skNB',SL.skNB)+slider('skEB',SL.skEB)
     +`<div class="sl"><label>أماكن البروفايلات على الطول بالضبط (سم من الحافة)</label><input type="text" data-pt="lnA" value="${p.lnA||''}" inputmode="decimal" placeholder="مثلاً 90~220"></div><div class="sl"><label>أماكن البروفايلات على العرض بالضبط (سم من الحافة)</label><input type="text" data-pt="lnB" value="${p.lnB||''}" inputmode="decimal" placeholder="مثلاً 90~270"></div>`+slider('wsp',SL.wsp||['المسافة بين خيط وخيط على البروفايل',5,50,1,'cm'])
   else dims=slider('FL',SL.FL)+slider('FW',SL.FW)+(k==='leaf'?slider('lw',SL.lw):'')+(k==='rect'?slider('cr',SL.cr):'')
-    +(k==='eight'?slider('bw',['عرض الشريط',10,150,1,'cm']):'')+(k==='m12'?'<div class="sub">كل ما يطول الطول، الشريطين يكملون موجتهم وتزيد التقاطعات</div>'+slider('twX',['المسافة بين تقاطع وتقاطع',50,1500,5,'cm'])+slider('twW',['عرض كل شريط',10,400,5,'cm'])+slider('twZ',['صعود ونزول الشريط',0,300,5,'cm'])+slider('twT',['تدبيب الأطراف',0,600,5,'cm']):'')+(k==='carpet'?slider('cS',SL.cS)+slider('cW',SL.cW)+slider('cT',SL.cT)+slider('cB',SL.cB)+carpetEnds():'')+(k==='cloud'?slider('lobes',SL.lobes)+slider('lobeD',SL.lobeD):'')+(k==='cross'?slider('bw',SL.bw)+slider('xang',SL.xang):'')+(k==='s'&&S.shp==='sband'?slider('sw',SL.sw):'');
+    +(k==='eight'?slider('bw',['عرض الشريط',10,150,1,'cm'])+`<div class="sub">شكل الثمانية</div><div class="opts"><button class="o ${!p.e8c?'on':''}" data-e8c="0">يتقاطع بالنص</button><button class="o ${p.e8c?'on':''}" data-e8c="1">بدون تقاطع (لوب متقفل)</button></div>`:'')+(k==='m12'?'<div class="sub">كل ما يطول الطول، الشريطين يكملون موجتهم وتزيد التقاطعات</div>'+slider('twX',['المسافة بين تقاطع وتقاطع',50,1500,5,'cm'])+slider('twW',['عرض كل شريط',10,400,5,'cm'])+slider('twZ',['صعود ونزول الشريط',0,300,5,'cm'])+slider('twT',['تدبيب الأطراف',0,600,5,'cm']):'')+(k==='carpet'?slider('cS',SL.cS)+slider('cW',SL.cW)+slider('cT',SL.cT)+slider('cB',SL.cB)+carpetEnds():'')+(k==='cloud'?slider('lobes',SL.lobes)+slider('lobeD',SL.lobeD):'')+(k==='cross'?slider('bw',SL.bw)+slider('xang',SL.xang):'')+(k==='s'&&S.shp==='sband'?slider('sw',SL.sw):'');
   $('ceilTiles').innerHTML=CEIL.map(c=>`<button class="tile ${c.k===k&&S.shapeSet?'on':''}" data-ceil="${c.k}"><svg viewBox="0 0 120 68" fill="none" stroke="#ECD6A0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${c.svg}</svg>${c.n}</button>`).join('');
   $('ceilDir').innerHTML=dirHTML();
   $('ceilDims').innerHTML=dims+(k==='draw'?'<div class="opts" style="margin-top:12px"><button class="o" data-redraw="1">ارسم الشكل من جديد</button></div>':'')
@@ -2403,6 +2408,7 @@ document.addEventListener('click',ev=>{
   if(d.set==='spMode'){if(d.v==='ctr'){S.P.taper=1;S.P.turns=Math.max(.5,Math.round(spiralLen(S.P)/(2*Math.PI)/.1*2)/2);S.P.spt=sptFor(S.P,.1)}else{if(d.v==='cone'){if(!(S.P.taper>0)||S.P.taper>=1)S.P.taper=.6}else S.P.taper=0;S.P.spt=sptFor(S.P,Math.max(FAM(S.fam).sizes.find(x=>x.L).L*1.25,.1))}S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false,reframe:1});return}
   if(d.set){const was=S.P[d.set];S.P[d.set]=d.v;if(d.set==='prof2'&&d.v!=='flat'&&!(S.P.amp2>0))S.P.amp2=Math.round(Math.max(.2,Math.min(.8,S.P.H*.35))*20)/20;if(d.set==='prof'&&d.v!=='flat'&&!(S.P.amp>0))S.P.amp=Math.round(Math.max(.2,Math.min(.8,S.P.H*.35))*20)/20; /* a shape with no height difference shows nothing */if(d.set==='layout'&&d.v==='spiral'&&was!=='spiral'){ /* switching into the spiral: rings that show at the ceiling, and wires about a stone and a quarter apart */
     if(!(S.P.taper>0))S.P.taper=.6;const z=FAM(S.fam).sizes.find(x=>x.L);S.P.spt=sptFor(S.P,Math.max(z.L*1.25,.1));if(!(S.P.rgap>0))S.P.rgap=Math.max(.1,z.T+.06)}S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false,reframe:1});return}
+  if(d.e8c!==undefined){S.P.e8c=+d.e8c;S.mod=1;update({now:1,animate:false,reframe:1});return}
   if(d.tg){S.P[d.tg]=S.P[d.tg]?0:1;S.mod=1;S.arr=0;famRules(S);update({now:1,animate:false});return}
   if(d.seed){S.P.seed=(S.P.seed|0)+1;S.mod=1;update({now:1});return}
   if(d.rot!==undefined){S.P.rot=+d.rot;S.mod=1;update({now:1,animate:false});return}
@@ -2715,7 +2721,7 @@ function restoreDesign(json){
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
 const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=32'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
-const EXK=['xtra']; /* only ever add at the end */
+const EXK=['xtra','e8c']; /* only ever add at the end */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
 function encodeView(st,code,cam){
   const n=v=>{let s=String(Math.round(v*1000)/1000);return s.replace(/^(-?)0\./,'$1.')};
