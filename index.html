@@ -899,7 +899,7 @@ const LAYOUTS={
       let sp=Math.max(.03,P.wsp);const stones=[],cols=[],grid=new Map(),cell=sp,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
       const near=(x,z,r)=>{const i=Math.floor(x/cell),j=Math.floor(z/cell);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const g=grid.get((i+di)+','+(j+dj));if(g&&g.some(c=>Math.hypot(c.x-x,c.z-z)<r))return true}return false};
       /* the drop, from his sketch (Dec 30): one ramp round the eight. It starts lowest at one tip (red), rises steadily along the loop, through the crossing, round the other loop and through the crossing again (purple), and ends highest back at the first tip, where the start and the end meet as a step; so at the crossing the first pass hangs lower and the second passes above it */
-      const dropAt=(x,z,t)=>P.fshape!=='eight'?amp*(1-Math.cos(Math.PI*Math.min(1,Math.abs(x)/A)))/2:amp*(t/(2*Math.PI)); /* how far above H this wire's lowest stone sits; t runs along the loop from the tip where it starts low (0) all the way round to the same tip, where it ends highest (2π): a ramp, never a V */
+      const dropAt=(x,z,t)=>P.fshape!=='eight'?amp*(1-Math.cos(Math.PI*Math.min(1,Math.abs(x)/A)))/2:(u=>amp*(u<.8?(1-Math.cos(Math.PI*u/.8))/2:(1+Math.cos(Math.PI*(u-.8)/.2))/2))(((t/(2*Math.PI))%1+1)%1); /* how far above H this wire's lowest stone sits; t runs along the loop from the tip where it starts low: it rises gently over 80% of the loop to its highest, then over the last 20% grades back down so the end closes into the start without a step (his Dec 30 ask) */
       FLOWS=[];let nSkip=0;
       for(let r=0;r<rows;r++){const off=(r-(rows-1)/2)*rs,line=base.map((p,k)=>[p[0]+nrm[k][0]*off,p[1]+nrm[k][1]*off]);FLOWS.push([...line,line[0]]);
         let acc=sp/2*(r%2),prev=line[0];
@@ -911,7 +911,7 @@ const LAYOUTS={
           const nw=!c;if(nw){c={s:r,x,z,stones:[]};cols.push(c);const g=key(x,z);if(!grid.has(g))grid.set(g,[]);grid.get(g).push(c)}
           for(let i=0;i<per;i++){const st={x:c.x,z:c.z,d:d0-(per-1-i)*step,i:nw?i:c.stones.length,sn:r,yaw:-nrm[k%N][2],tilt:0,ord:cols.length*10+i+(nw?0:5)};if(P.orient==='vertical')st.d-=L/2;stones.push(st);c.stones.push(st)}}}
       if(P.fshape==='eight'&&stones.length){const lo=Math.max(...stones.map(t=>t.d)),sh=P.H-lo-(P.orient==='vertical'?L/2:0);if(sh>0)stones.forEach(t=>t.d+=sh)} /* the deepest wire hangs exactly at the drop */
-      return {stones,cols,info:`شريط إنفنتي ∞ بـ${rows} صف، ${cols.length} خيط، بين خيط وخيط ${cm(sp)} سم وبين صف وصف ${cm(rs)} سم`+(amp>0?(P.fshape==='eight'?`، يصعد بالتدريج على طول اللوب: يبدي من أوطى نقطة بطرف ويخلص بأعلى نقطة بنفس الطرف، الفرق ${cm(amp)} سم`:`، الطرفين أعلى من الوسط بـ${cm(amp)} سم`):'')};
+      return {stones,cols,info:`شريط إنفنتي ∞ بـ${rows} صف، ${cols.length} خيط، بين خيط وخيط ${cm(sp)} سم وبين صف وصف ${cm(rs)} سم`+(amp>0?(P.fshape==='eight'?`، يصعد بالتدريج على طول اللوب لحد أعلى نقطة وبعدها ينزل بالتدريج لحد ما يقفل على بدايته، الفرق ${cm(amp)} سم`:`، الطرفين أعلى من الوسط بـ${cm(amp)} سم`):'')};
     },
     overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`).join('')}
   },
@@ -2720,7 +2720,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=32'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=33'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const EXK=['xtra','e8c']; /* only ever add at the end */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
