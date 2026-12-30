@@ -893,19 +893,19 @@ const LAYOUTS={
       const per=Math.max(1,P.per|0),step=(P.orient==='vertical'?L:(VOLSHAPES[TYPES[0].shape]?TV:TH))+P.gap,amp=Math.max(0,Math.min(P.amp||0,P.H-(per-1)*step-.1));
       let sp=Math.max(.03,P.wsp);const stones=[],cols=[],grid=new Map(),cell=sp,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
       const near=(x,z,r)=>{const i=Math.floor(x/cell),j=Math.floor(z/cell);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const g=grid.get((i+di)+','+(j+dj));if(g&&g.some(c=>Math.hypot(c.x-x,c.z-z)<r))return true}return false};
-      /* the drop, like his PCC06 picture (Dec 30): one deep point at the back of the left loop (red in his sketch), falling away from it; the front of that loop and everything else hang high (green) */
-      const x0=-.58*A,z0=Math.min(...base.filter(p=>Math.abs(p[0]-x0)<.06*A&&p[1]<0).map(p=>p[1]),0)-hb,Rx=.6*A,Rz=.6*B,
-        dropAt=(x,z)=>{if(P.fshape!=='eight')return amp*(1-Math.cos(Math.PI*Math.min(1,Math.abs(x)/A)))/2;const e=Math.hypot((x-x0)/Rx,(z-z0)/Rz),k=Math.pow(Math.max(0,1-e),1.15);return amp*(1-k)}; /* how far above H this wire's lowest stone sits */
+      /* the drop, like his PCC06 picture (Dec 30): the whole back arc of the left loop, from its tip to the crossing, hangs low, deepest in its middle and grading up to both ends; the front of that loop and the right loop hang high */
+      const tc=.8*Math.PI,tw=.34*Math.PI,
+        dropAt=(x,z,t)=>{if(P.fshape!=='eight')return amp*(1-Math.cos(Math.PI*Math.min(1,Math.abs(x)/A)))/2;const u=Math.abs(t-tc)/tw,k=u>=1?0:Math.cos(u*Math.PI/2)**2;return amp*(1-k)}; /* how far above H this wire's lowest stone sits; t runs along the eight (π/2 to π = back of the left loop) */
       FLOWS=[];let nSkip=0;
       for(let r=0;r<rows;r++){const off=(r-(rows-1)/2)*rs,line=base.map((p,k)=>[p[0]+nrm[k][0]*off,p[1]+nrm[k][1]*off]);FLOWS.push([...line,line[0]]);
         let acc=sp/2*(r%2),prev=line[0];
         for(let k=1;k<=N;k++){const p=line[k%N],d=Math.hypot(p[0]-prev[0],p[1]-prev[1]);acc+=d;prev=p;if(acc<sp)continue;acc=0;
           const [x,z]=p;if(near(x,z,sp*.7)){nSkip++;continue} /* where the loops cross, a point that would sit on top of another is left out */
-          const u=Math.min(1,Math.abs(x)/A),h=Math.round((x*1000+7)*31+(z*1000+3)*17),d0=P.H-dropAt(x,z)-(P.rnd||0)*hash01(h,P.seed|0);
+          const u=Math.min(1,Math.abs(x)/A),h=Math.round((x*1000+7)*31+(z*1000+3)*17),d0=P.H-dropAt(x,z,2*Math.PI*(k%N)/N)-(P.rnd||0)*hash01(h,P.seed|0);
           const c={s:r,x,z,stones:[]};cols.push(c);const g=key(x,z);if(!grid.has(g))grid.set(g,[]);grid.get(g).push(c);
           for(let i=0;i<per;i++){const st={x,z,d:d0-(per-1-i)*step,i,sn:r,yaw:-nrm[k%N][2],tilt:0,ord:cols.length*10+i};if(P.orient==='vertical')st.d-=L/2;stones.push(st);c.stones.push(st)}}}
       if(P.fshape==='eight'&&stones.length){const lo=Math.max(...stones.map(t=>t.d)),sh=P.H-lo-(P.orient==='vertical'?L/2:0);if(sh>0)stones.forEach(t=>t.d+=sh)} /* the deepest wire hangs exactly at the drop */
-      return {stones,cols,info:`شريط إنفنتي ∞ بـ${rows} صف، ${cols.length} خيط، بين خيط وخيط ${cm(sp)} سم وبين صف وصف ${cm(rs)} سم`+(amp>0?(P.fshape==='eight'?`، أوطى نقطة ورا الحلقة اليسرى والباقي أعلى منها بـ${cm(amp)} سم`:`، الطرفين أعلى من الوسط بـ${cm(amp)} سم`):'')};
+      return {stones,cols,info:`شريط إنفنتي ∞ بـ${rows} صف، ${cols.length} خيط، بين خيط وخيط ${cm(sp)} سم وبين صف وصف ${cm(rs)} سم`+(amp>0?(P.fshape==='eight'?`، أوطى قوس ورا الحلقة اليسرى والباقي أعلى منها بـ${cm(amp)} سم`:`، الطرفين أعلى من الوسط بـ${cm(amp)} سم`):'')};
     },
     overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`).join('')}
   },
