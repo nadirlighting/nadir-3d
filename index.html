@@ -873,6 +873,29 @@ const LAYOUTS={
     },
     overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`).join('')}
   },
+  eight:{name:'إنفنتي ∞ (شريط على شكل ثمانية)',group:'شريط',
+    sliders:[['rows','عدد الصفوف بالشريط',1,8,1],['rsp','المسافة بين صف وصف',3,40,1,'cm'],['wsp','المسافة بين خيط وخيط على الصف',3,40,1,'cm'],['per','أحجار على كل خيط',1,12,1],['gap','الفراغ بين حجر وحجر على نفس الخيط',0,40,1,'cm'],['amp','صعود الطرفين عن الوسط',0,300,5,'cm'],['rnd','اختلاف عشوائي بالنزول',0,60,1,'cm']],
+    // Ghaith's PCC06 picture (Dec 30 2026): a band of wires on a figure eight (lemniscate) on the ceiling; the drop is lowest where the loops cross and rises toward both ends
+    build(){
+      const [a,b]=half(),rows=Math.max(1,P.rows|0),rs=Math.max(.02,P.rsp),hb=(rows-1)/2*rs,m=.02,A=Math.max(.1,a-hb-m),B=Math.max(.05,b-hb-m);
+      const cur=t=>{const q=1+Math.sin(t)**2;return [A*Math.cos(t)/q,B*2*Math.SQRT2*Math.sin(t)*Math.cos(t)/q]}; /* Bernoulli's lemniscate, stretched to the area */
+      const N=1600,base=[];for(let k=0;k<N;k++)base.push(cur(2*Math.PI*k/N));
+      const nrm=base.map((p,k)=>{const q=base[(k+1)%N],o=base[(k+N-1)%N],dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1;return [-dz/l,dx/l,Math.atan2(dz,dx)]});
+      const per=Math.max(1,P.per|0),step=(P.orient==='vertical'?L:(VOLSHAPES[TYPES[0].shape]?TV:TH))+P.gap,amp=Math.max(0,Math.min(P.amp||0,P.H-(per-1)*step-.1));
+      let sp=Math.max(.03,P.wsp);const stones=[],cols=[],grid=new Map(),cell=sp,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
+      const near=(x,z,r)=>{const i=Math.floor(x/cell),j=Math.floor(z/cell);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const g=grid.get((i+di)+','+(j+dj));if(g&&g.some(c=>Math.hypot(c.x-x,c.z-z)<r))return true}return false};
+      FLOWS=[];let nSkip=0;
+      for(let r=0;r<rows;r++){const off=(r-(rows-1)/2)*rs,line=base.map((p,k)=>[p[0]+nrm[k][0]*off,p[1]+nrm[k][1]*off]);FLOWS.push([...line,line[0]]);
+        let acc=sp/2*(r%2),prev=line[0];
+        for(let k=1;k<=N;k++){const p=line[k%N],d=Math.hypot(p[0]-prev[0],p[1]-prev[1]);acc+=d;prev=p;if(acc<sp)continue;acc=0;
+          const [x,z]=p;if(near(x,z,sp*.7)){nSkip++;continue} /* where the loops cross, a point that would sit on top of another is left out */
+          const u=Math.min(1,Math.abs(x)/A),h=Math.round((x*1000+7)*31+(z*1000+3)*17),d0=P.H-amp*(1-Math.cos(Math.PI*u))/2-(P.rnd||0)*hash01(h,P.seed|0);
+          const c={s:r,x,z,stones:[]};cols.push(c);const g=key(x,z);if(!grid.has(g))grid.set(g,[]);grid.get(g).push(c);
+          for(let i=0;i<per;i++){const st={x,z,d:d0-(per-1-i)*step,i,sn:r,yaw:-nrm[k%N][2],tilt:0,ord:cols.length*10+i};if(P.orient==='vertical')st.d-=L/2;stones.push(st);c.stones.push(st)}}}
+      return {stones,cols,info:`شريط إنفنتي ∞ بـ${rows} صف، ${cols.length} خيط، بين خيط وخيط ${cm(sp)} سم وبين صف وصف ${cm(rs)} سم`+(amp>0?`، الطرفين أعلى من الوسط بـ${cm(amp)} سم`:'')};
+    },
+    overlay(map){return (FLOWS||[]).map(s=>`<polyline points="${s.map(([x,z])=>map(x,z).join(',')).join(' ')}" fill="none" stroke="#d24a3a" stroke-width="3" opacity=".5"/>`).join('')}
+  },
   twin:{name:'شريطين يتموّجون ويتقاطعون',group:'شريط',
     sliders:[['twX','المسافة بين تقاطع وتقاطع (كل ما يطول الطول تزيد التقاطعات)',50,1500,5,'cm'],['twW','عرض كل شريط',10,400,5,'cm'],['twZ','صعود ونزول الشريط (واحد يصعد والثاني ينزل عند التقاطع)',0,300,5,'cm'],['twT','تدبيب الأطراف',0,600,5,'cm'],['wsp','المسافة بين خيط وخيط',3,50,1,'cm'],['per','أحجار على كل خيط (لكل شريط)',1,20,1],['gap','الفراغ بين حجر وحجر على نفس الخيط',0,80,1,'cm']],
     // Ghaith's NL-M12 «الملتقى» (20 × 4.65 m, Dec 2026): two ribbons on opposite sine waves across the length, so they cross every twX;
@@ -1245,6 +1268,7 @@ const IDEAS=[
  {k:'l03',cat:1,code:'L03',n:'هرم الكرات',ceil:640,p:{layout:'scatter',fshape:'circle',D:.7,msp:.1,dens:1,per:1,prof:'pyr',amp:3.75,H:4,cmode:'angle',cblend:.1},svg:'M20 6H100L60 62ZM40 14a3 3 0 1 0 .1 0M78 16a3 3 0 1 0 .1 0M60 22a3 3 0 1 0 .1 0M48 32a3 3 0 1 0 .1 0M70 34a3 3 0 1 0 .1 0M58 44a3 3 0 1 0 .1 0M60 56a3 3 0 1 0 .1 0'},
  {k:'cloud2',code:'P20',n:'غيمة شرائط',shp:'cloud2',spot:{mode:'manual',n:14},p:{layout:'contour',fshape:'poly',poly:CLOUD2,FL:1.85,FW:.73,cring:4,per:1,H:1.2},svg:'M10.0 34.0 L11.1 28.4 L14.4 23.7 L19.2 20.6 L24.8 19.7 L30.2 20.9 L35.6 23.0 L41.2 22.6 L46.2 19.9 L50.8 16.5 L56.2 14.6 L61.9 14.3 L67.5 15.7 L72.3 18.6 L77.0 22.0 L82.5 23.2 L88.1 21.8 L93.3 19.8 L99.1 20.1 L104.2 22.5 L108.0 26.7 L109.8 32.1 L109.5 37.8 L106.9 42.9 L102.6 46.6 L97.2 48.3 L91.5 47.7 L86.2 45.5 L80.6 44.9 L75.3 47.0 L70.8 50.5 L65.7 52.9 L60.0 53.8 L54.4 52.9 L49.2 50.5 L44.7 47.0 L39.4 44.9 L33.8 45.5 L28.5 47.7 L22.8 48.3 L17.4 46.6 L13.1 42.9 L10.5 37.8Z'},
  {k:'arcs',cat:1,sys:1,code:'XL04',n:'أقواس معلّقة',p:{layout:'arcs',fshape:'circle',D:2.4,arN:3,arW:.9,arV:.6,stag:1,top:.25,H:1.25,gap:.015,ribbon:1,cmode:'strand',cblend:0},svg:'M14 8Q18 56 44 52Q66 48 70 10M34 8Q44 62 74 56Q100 50 106 12M8 14Q40 40 62 44Q92 46 98 6'},
+ {k:'eight',cat:1,sys:1,shp:'eight',code:'XL05',n:'إنفنتي ∞',ceil:400,p:{layout:'eight',fshape:'rect',FL:3.5,FW:1.5,cr:0,rows:3,rsp:.11,wsp:.15,per:3,gap:.03,amp:.55,rnd:.12,H:1.5,orient:'flat',cmode:'mix'},svg:'M60 34C44 14 10 12 10 34S44 54 60 34S110 12 110 34S76 54 60 34Z'},
  {k:'m12',cat:1,sys:1,shp:'m12',code:'XL03',n:'الملتقى',ceil:500,spot:{mode:'manual',n:90},p:{layout:'twin',fshape:'rect',FL:20,FW:4.65,twX:5,twW:1.2,twZ:.55,twT:2.5,wsp:.069,per:3,gap:.07,H:2.6,cmode:'strand',cblend:0},svg:'M6 32Q30 6 60 32T114 32M6 32Q30 58 60 32T114 32'},
  /* more ideas */
  {k:'sky',code:'SK01',n:'سكايلايت',p:{layout:'lines',fshape:'rect',FL:3.4,FW:3.1,lnA:'90~220',lnB:'80~240',lnM:.05,lnE:0,wsp:.13,prof:'bowl',amp:.45,H:1.6,cmode:'mix'},svg:'M10 8H110V56H10ZM10 24H110M10 40H110M40 8V56M80 8V56'},
@@ -1327,6 +1351,7 @@ const CEIL=[
  {k:'cross',n:'شريطين متقاطعين',svg:'<path d="M14 12L28 8L106 52L92 58Z"/><path d="M92 8L106 12L28 58L14 52Z"/>'},
  {k:'peanut',n:'متموج طويل',svg:'<path d="M10.2 27.5 L12.4 21.6 L16.7 17.1 L22.8 15.4 L29.2 16.1 L35.4 17.7 L41.4 19.7 L47.2 21.3 L53.0 19.7 L58.5 16.6 L64.2 14.1 L70.2 15.2 L75.2 19.2 L80.5 22.7 L86.0 22.0 L91.4 19.0 L97.5 18.2 L103.0 19.4 L107.6 22.5 L109.8 28.2 L109.5 34.6 L107.4 40.7 L104.5 46.2 L100.0 50.5 L94.0 51.4 L87.8 51.3 L81.9 53.5 L75.6 53.8 L69.4 52.2 L63.4 50.2 L57.4 48.2 L51.2 46.4 L45.0 46.2 L39.1 48.3 L33.1 50.4 L26.7 50.9 L20.6 49.2 L15.4 45.5 L11.6 40.4 L10.2 34.1Z"/>'},
  {k:'cloud2',n:'غيمة ممدودة',svg:'<path d="M10.0 34.0 L11.1 28.4 L14.4 23.7 L19.2 20.6 L24.8 19.7 L30.2 20.9 L35.6 23.0 L41.2 22.6 L46.2 19.9 L50.8 16.5 L56.2 14.6 L61.9 14.3 L67.5 15.7 L72.3 18.6 L77.0 22.0 L82.5 23.2 L88.1 21.8 L93.3 19.8 L99.1 20.1 L104.2 22.5 L108.0 26.7 L109.8 32.1 L109.5 37.8 L106.9 42.9 L102.6 46.6 L97.2 48.3 L91.5 47.7 L86.2 45.5 L80.6 44.9 L75.3 47.0 L70.8 50.5 L65.7 52.9 L60.0 53.8 L54.4 52.9 L49.2 50.5 L44.7 47.0 L39.4 44.9 L33.8 45.5 L28.5 47.7 L22.8 48.3 L17.4 46.6 L13.1 42.9 L10.5 37.8Z"/>'},
+ {k:'eight',n:'إنفنتي ∞',svg:'<path d="M60 34C44 14 10 12 10 34S44 54 60 34S110 12 110 34S76 54 60 34Z" stroke-width="6"/>'},
  {k:'m12',n:'الملتقى (شريطين يتقاطعون)',svg:'<path d="M6 34Q30 6 60 34T114 34" stroke-width="6" opacity=".9"/><path d="M6 34Q30 62 60 34T114 34" stroke-width="6" opacity=".55"/>'},
  {k:'carpet',n:'سجادة متموجة',svg:'<path d="M42.6 7.3 L44.3 7.2 L46.7 7.0 L49.4 6.9 L52.3 6.7 L55.0 6.5 L57.7 6.4 L60.6 6.3 L63.4 6.2 L65.8 6.1 L67.5 6.0 L69.9 7.0 L72.0 9.0 L73.3 11.8 L73.8 14.4 L73.8 17.1 L73.3 19.7 L72.5 22.3 L71.4 24.7 L70.1 27.1 L68.8 29.5 L67.4 31.9 L66.2 34.2 L65.1 36.9 L64.3 39.5 L64.2 42.6 L65.1 45.3 L66.9 47.7 L68.3 49.5 L69.9 51.5 L71.6 53.7 L73.4 56.1 L75.1 58.3 L76.9 61.0 L76.7 61.9 L74.6 61.9 L71.9 61.9 L69.1 62.0 L66.2 62.0 L63.7 62.0 L61.0 62.0 L58.2 62.0 L55.6 61.9 L53.4 61.9 L51.8 61.9 L49.8 60.3 L47.4 57.9 L46.2 55.9 L45.0 53.6 L44.1 51.3 L43.4 48.7 L43.1 46.1 L43.0 43.6 L43.1 41.2 L43.4 38.7 L43.9 36.3 L44.6 33.9 L45.4 31.5 L46.1 29.0 L46.8 26.3 L47.5 23.6 L48.0 21.1 L48.3 18.5 L48.6 16.2 L48.6 13.6 L48.4 11.1 L47.1 8.9 L44.0 7.6Z"/>'},
  {k:'sky',n:'سكايلايت متعامد',svg:'<rect x="10" y="8" width="100" height="52" rx="2"/><path d="M10 25H110M10 43H110M40 8V60M80 8V60"/>'},
@@ -1343,6 +1368,7 @@ function setCeil(st,k){
     if(p.skNA===undefined){p.skNA=2;p.skEA=.9;p.skNB=2;p.skEB=.9}p.lnM=p.lnM==null?.05:p.lnM;p.cr=0;skyLines(st);famRules(st);return}
   st.sq=0;st.shp=null;if(p.layout==='lines'&&st.idea!=='sky')p.layout='grid';
   if(k==='carpet'){st.shp='carpet';st.drawn=0;p.fshape='poly';if(!(p.cS>=0))p.cS=1;if(!(p.cW>=0))p.cW=1;p.poly=carpetPoly(p.cS,p.cW,p.cT,p.cB);if(!(p.FL>=.8)||p.FL>2.4)p.FL=1.5;p.FW=Math.round(p.FL*1.6*20)/20;return}
+  if(k==='eight'){st.shp='eight';st.drawn=0;p.fshape='rect';p.cr=0;p.layout='eight';if(!(p.FL>=1)||p.FL>8||p.FL===2){p.FL=3.5;p.FW=1.5}if(!(p.rows>=1)||p.rows>8)p.rows=3;famRules(st);return}
   if(k==='m12'){st.shp='m12';st.drawn=0;p.fshape='rect';p.cr=0;p.layout='twin';if(!(p.FL>=3)){p.FL=20;p.FW=4.65}famRules(st);return}
   if(k==='cloud2'){st.shp='cloud2';st.drawn=0;p.fshape='poly';p.poly=CLOUD2.map(q=>q.slice());if(!(p.FL>=1)||p.FL>4)p.FL=1.85;p.FW=Math.round(p.FL*.3946*100)/100;return}
   if(k==='peanut'){st.shp='peanut';st.drawn=0;p.fshape='poly';p.poly=PEANUT.map(q=>q.slice());if(p.FL<1.2)p.FL=2.4;p.FW=Math.round(p.FL*.4*20)/20;return}
@@ -1369,7 +1395,7 @@ function fromIdea(st,k,keepShape){
   const LAYK=['arN','arW','arV','twX','twW','twZ','twT','layout','rsp','wsp','cring','stag','flowE','hex','hexC','fill','rows','wires','rtw','rings','ringGap','ringSp','center','msp','dens','strands','turns','spt','ribbon','rgap','taper','cw','orient']; /* Dec 12: once his ceiling shape is set, an idea changes only the drop (up and down); the wires on the ceiling keep their ordered layout */
   const keep=keepShape&&st.P?Object.fromEntries((st.shp==='sky'?[...keys,...LAYK,'lnA','lnB','lnM','lnE','skNA','skEA','skNB','skEB']:(i.sys||(st.P&&st.P.layout==='twin'&&st.shp!=='m12')?keys:[...keys,...LAYK])).filter(x=>st.P[x]!==undefined).map(x=>[x,st.P[x]])):null;
   const hk=st.hSet&&st.P?{H:st.P.H,minT:st.P.minT}:null; /* heights he set himself stay when he switches idea or stone */
-  st.P=Object.assign({},BASEP,f.d,{per:f.per},i.p,keep||{});if(hk)Object.assign(st.P,hk);if(keep){st.P.jit=0;st.P.fade=0;if(st.P.layout==='twin'&&!i.sys&&st.shp!=='m12'){/* leaving «الملتقى» on another shape: back to an ordered layout for that shape */if(st.P.fshape==='poly')st.P.layout='flow';else{st.P.layout='grid';st.P.fill=1;st.P.hex=1}}if(['scatter','arcs'].includes(st.P.layout)&&!i.sys){if(st.P.fshape==='poly')st.P.layout='flow';else{st.P.layout='grid';st.P.fill=1;st.P.hex=1}}}
+  st.P=Object.assign({},BASEP,f.d,{per:f.per},i.p,keep||{});if(hk)Object.assign(st.P,hk);if(keep){st.P.jit=0;st.P.fade=0;if(st.P.layout==='eight'&&!i.sys&&st.shp!=='eight'){st.P.layout='grid';st.P.fill=1;st.P.hex=1}if(st.P.layout==='twin'&&!i.sys&&st.shp!=='m12'){/* leaving «الملتقى» on another shape: back to an ordered layout for that shape */if(st.P.fshape==='poly')st.P.layout='flow';else{st.P.layout='grid';st.P.fill=1;st.P.hex=1}}if(['scatter','arcs'].includes(st.P.layout)&&!i.sys){if(st.P.fshape==='poly')st.P.layout='flow';else{st.P.layout='grid';st.P.fill=1;st.P.hex=1}}}
   if(st.P.fshape==='poly'&&!st.P.poly)st.P.poly=S_POLY;
   if(!keep&&i.p.fshape==='poly'){st.drawn=0}
   if(!keep){st.sq=0;st.drawn=0;st.shp=i.shp||null;if(st.P.poly===CLOUD2)st.P.poly=CLOUD2.map(q=>q.slice());if(i.spot){st.spotMode=i.spot.mode;st.spotN=i.spot.n}}
@@ -2673,7 +2699,7 @@ function restoreDesign(json){
 /* ================= للزبون: a view-only 3D page with the Nadir logo, saved as one file ================= */
 /* WhatsApp and phone link finders cut a link at { } | ^ and read * ~ as bold/strike marks: send every such letter as %xx (the viewer decodes it back) */
 const linkSafe=h=>h.replace(/[^A-Za-z0-9,._\-]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
-const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=29'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
+const VIEWER_URL='https://nadirlighting.github.io/nadir-3d/?v=30'; /* bump v when the viewer is rebuilt, so phones that kept the old page fetch the new one */
 /* short link: only the values that differ from the defaults; the viewer page decodes the same format */
 const EXK=['xtra']; /* only ever add at the end */
 const KA='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!*$@:=+-;().~[]^{}|?&<>/"`\\\''; // add letters only at the end: old links keep working
@@ -2701,7 +2727,7 @@ function decodeView(str){
   const cols=h[4].split(','),rs=h[5].split(',').map(Number),sp=h[8].split(','),c=h[10].split(',').map(Number);
   if(h[13])h[13].split(',').forEach(t=>{const i=KA.indexOf(t[0]);if(i>=0&&EXK[i])P[EXK[i]]=num(t.slice(1))});
   if(h[12]&&/^[-\d.:,]+$/.test(h[12]))h[12].split(',').forEach((q,i)=>{if(!cols[i])return;q.split(':').forEach((v,j)=>{if(j<4)P[['ya_','yr_','yt_','yh_'][j]+TYK(cols[i])]=+v||0})});
-  return {code:h[1],design:{fam:h[2],size:h[3],cols,ratio:Object.fromEntries(cols.map((k,i)=>[k,rs[i]||1])),ceil:+h[6],arr:+h[7],spotMode:sp[0],spotN:+sp[1],spotD:+sp[2],spotLay:sp[3],idea:((IDEAS.find(x=>(h[1].split('-')[2]||'').replace(/[A-Z]$/,'')===x.code)||IDEAS.find(x=>x.p.layout===P.layout)||IDEAS[0]).k),shp:h[11]==='carpet'?'carpet':h[11]==='cloud2'?'cloud2':P.layout==='twin'?'m12':undefined,drawn:P.fshape==='poly'&&h[11]!=='carpet'&&h[11]!=='cloud2'?1:0,sq:0,mod:1,P,cam:c.length>=6?{p:c.slice(0,3),t:c.slice(3,6),fov:36}:undefined}};
+  return {code:h[1],design:{fam:h[2],size:h[3],cols,ratio:Object.fromEntries(cols.map((k,i)=>[k,rs[i]||1])),ceil:+h[6],arr:+h[7],spotMode:sp[0],spotN:+sp[1],spotD:+sp[2],spotLay:sp[3],idea:((IDEAS.find(x=>(h[1].split('-')[2]||'').replace(/[A-Z]$/,'')===x.code)||IDEAS.find(x=>x.p.layout===P.layout)||IDEAS[0]).k),shp:h[11]==='carpet'?'carpet':h[11]==='cloud2'?'cloud2':P.layout==='twin'?'m12':P.layout==='eight'?'eight':undefined,drawn:P.fshape==='poly'&&h[11]!=='carpet'&&h[11]!=='cloud2'?1:0,sq:0,mod:1,P,cam:c.length>=6?{p:c.slice(0,3),t:c.slice(3,6),fov:36}:undefined}};
 }
 async function openLink(){
   const v=$('linkIn').value.trim();if(!v)return;
